@@ -1,5 +1,4 @@
-import type { StockMovementType } from '@prisma/client'
-import { AuditAction, type StockMovement } from '@prisma/client'
+import { AuditAction, type StockMovement, StockMovementType } from '@prisma/client'
 
 import type { AuditContext } from '../../../../shared/audit/audit-context.js'
 import { invalidateProductRelatedCache } from '../../../../shared/cache/cache-invalidation.js'
@@ -22,13 +21,22 @@ import { buildStockMovementsListWhere } from '../utils/build-stock-movements-lis
 import { calculateStockQuantities } from '../utils/calculate-stock-quantities.js'
 
 /**
- * Permite a cada endpoint manter o registro de auditoria que já gravava:
- * /products usa CREATE_STOCK_MOVEMENT com a resposta completa; /inventory
- * usa STOCK_ENTRY/EXIT/ADJUSTMENT com um resumo.
+ * Ação de auditoria pelo tipo da movimentação, igual nos dois endpoints.
+ * CREATE_STOCK_MOVEMENT continua no enum só para os registros antigos.
  */
-export type StockMovementAuditOptions = {
-  action?: AuditAction
-  buildNewValue?: (movement: StockMovementResponseDto) => Record<string, unknown>
+export function stockMovementAuditAction(type: StockMovementType): AuditAction {
+  switch (type) {
+    case StockMovementType.IN:
+      return AuditAction.STOCK_ENTRY
+    case StockMovementType.OUT:
+      return AuditAction.STOCK_EXIT
+    case StockMovementType.ADJUSTMENT:
+      return AuditAction.STOCK_ADJUSTMENT
+    default: {
+      const exhaustiveCheck: never = type
+      throw new AppError(`Unsupported movement type: ${String(exhaustiveCheck)}`, 400)
+    }
+  }
 }
 
 export class StockMovementsService {
@@ -45,7 +53,6 @@ export class StockMovementsService {
     productId: string,
     data: CreateStockMovementDto,
     auditContext?: AuditContext,
-    audit: StockMovementAuditOptions = {},
   ): Promise<StockMovementResponseDto> {
     const movement = await this.repository.runInTransaction(async (tx) => {
       const product = await this.repository.lockProductForMovement(companyId, productId, tx)
@@ -83,14 +90,14 @@ export class StockMovementsService {
       await auditLogger.log({
         companyId,
         userId,
-        action: audit.action ?? AuditAction.CREATE_STOCK_MOVEMENT,
+        action: stockMovementAuditAction(movementType),
         entity: 'StockMovement',
         entityId: createdMovement.id,
         oldValue: {
           productId: product.id,
           quantity: previousQuantity,
         },
-        newValue: audit.buildNewValue ? audit.buildNewValue(response) : response,
+        newValue: response,
         tx,
         ...auditContext,
       })

@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { type NextFunction, type Request, type Response, Router } from 'express'
 
 import { paginationQuerySchema } from '../../../shared/dtos/pagination-query.dto.js'
 import { authenticate } from '../../../shared/http/middlewares/authenticate.js'
@@ -8,9 +8,22 @@ import { InventoryController } from '../controllers/InventoryController.js'
 import { createMovementSchema } from '../dtos/create-movement.dto.js'
 import { InventoryService } from '../services/InventoryService.js'
 
+// RFC 9745: avisa clientes HTTP de que /inventory está deprecated desde
+// 2026-12-12 e aponta para a documentação. O caminho recomendado é
+// /products/{productId}/stock-movements (mesma regra de negócio).
+export const INVENTORY_DEPRECATION_DATE = '@1797033600'
+
+function markDeprecated(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Deprecation', INVENTORY_DEPRECATION_DATE)
+  res.setHeader('Link', '</api/docs>; rel="deprecation"; type="text/html"')
+  next()
+}
+
 export function createInventoryRoutes(): Router {
   const router = Router()
   const inventoryController = new InventoryController(new InventoryService())
+
+  router.use(markDeprecated)
 
   router.post(
     '/movements',

@@ -225,7 +225,7 @@ describe('Stock Movements E2E', () => {
       .expect(201)
   })
 
-  it('records CREATE_STOCK_MOVEMENT audit log', async () => {
+  it('records STOCK_ENTRY audit log', async () => {
     const admin = await registerCompanyAndAdmin()
     companyIds.push(admin.companyId)
 
@@ -239,14 +239,14 @@ describe('Stock Movements E2E', () => {
       .expect(201)
 
     const logs = await request(app)
-      .get('/api/v1/audit/logs?action=CREATE_STOCK_MOVEMENT&entity=StockMovement&pageSize=5')
+      .get('/api/v1/audit/logs?action=STOCK_ENTRY&entity=StockMovement&pageSize=5')
       .set(authHeader(admin.accessToken))
       .expect(200)
 
     expect(
       logs.body.data.some(
         (log: { action: string; entity: string }) =>
-          log.action === 'CREATE_STOCK_MOVEMENT' && log.entity === 'StockMovement',
+          log.action === 'STOCK_ENTRY' && log.entity === 'StockMovement',
       ),
     ).toBe(true)
   })

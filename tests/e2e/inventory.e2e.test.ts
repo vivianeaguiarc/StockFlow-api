@@ -320,7 +320,7 @@ describe('Inventory Movements E2E', () => {
       .expect(201)
   })
 
-  it('keeps recording STOCK_ENTRY with the summarized payload in the audit log', async () => {
+  it('records the same audit entry as the products endpoint (STOCK_ENTRY, full movement)', async () => {
     const admin = await registerCompanyAndAdmin()
     companyIds.push(admin.companyId)
     const productId = await createProductWithStock(admin.accessToken, uniqueSuffix(), 10)
@@ -342,7 +342,34 @@ describe('Inventory Movements E2E', () => {
     expect(log).toMatchObject({
       action: 'STOCK_ENTRY',
       oldValue: { productId, quantity: 10 },
-      newValue: { productId, quantity: 15, type: 'IN', reason: 'Restock' },
+      newValue: {
+        id: created.body.data.id,
+        productId,
+        type: 'IN',
+        quantity: 5,
+        previousQuantity: 10,
+        newQuantity: 15,
+        reason: 'Restock',
+      },
     })
+  })
+
+  it('announces the deprecation in the response headers (RFC 9745)', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    const response = await request(app)
+      .get('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    expect(response.headers['deprecation']).toBe('@1797033600')
+    expect(response.headers['link']).toBe('</api/docs>; rel="deprecation"; type="text/html"')
+
+    const products = await request(app)
+      .get('/api/v1/products')
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+    expect(products.headers['deprecation']).toBeUndefined()
   })
 })

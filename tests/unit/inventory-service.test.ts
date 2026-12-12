@@ -1,4 +1,4 @@
-import { AuditAction, StockMovementType } from '@prisma/client'
+import { StockMovementType } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { InventoryService } from '../../src/modules/inventory/services/InventoryService.js'
@@ -29,50 +29,22 @@ describe('InventoryService', () => {
     create.mockResolvedValue(movement)
   })
 
-  it.each([
-    ['IN', AuditAction.STOCK_ENTRY],
-    ['OUT', AuditAction.STOCK_EXIT],
-    ['ADJUSTMENT', AuditAction.STOCK_ADJUSTMENT],
-  ] as const)(
-    'delegates %s to the shared StockMovementsService with audit action %s',
-    async (type, action) => {
-      const result = await service.createMovement('company-1', 'user-1', {
-        productId: 'product-1',
-        type,
-        quantity: 5,
-        reason: 'Restock',
-      })
-
-      expect(result).toBe(movement)
-      expect(create).toHaveBeenCalledWith(
-        'company-1',
-        'user-1',
-        'product-1',
-        { type, quantity: 5, reason: 'Restock' },
-        undefined,
-        expect.objectContaining({ action }),
-      )
-    },
-  )
-
-  it('keeps the summarized audit payload this endpoint always recorded', async () => {
-    await service.createMovement('company-1', 'user-1', {
+  it('delegates the write to the shared StockMovementsService', async () => {
+    const result = await service.createMovement('company-1', 'user-1', {
       productId: 'product-1',
       type: 'IN',
       quantity: 5,
       reason: 'Restock',
     })
 
-    const auditOptions = create.mock.calls[0]?.[5] as {
-      buildNewValue: (value: typeof movement) => Record<string, unknown>
-    }
-
-    expect(auditOptions.buildNewValue(movement)).toEqual({
-      productId: 'product-1',
-      quantity: 15,
-      type: 'IN',
-      reason: 'Restock',
-    })
+    expect(result).toBe(movement)
+    expect(create).toHaveBeenCalledWith(
+      'company-1',
+      'user-1',
+      'product-1',
+      { type: 'IN', quantity: 5, reason: 'Restock' },
+      undefined,
+    )
   })
 
   it('reads a movement through the repository, scoped to the company', async () => {
