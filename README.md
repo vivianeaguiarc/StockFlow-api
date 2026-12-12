@@ -743,6 +743,8 @@ pnpm test:coverage     # com relatório de cobertura
 
 A cobertura mede todo o `src/` (exceto `server.ts` e arquivos `index.ts` que só reexportam). O CI falha se ficar abaixo do piso definido em `vitest.config.ts` (linhas 85%, branches 71%). O relatório HTML fica em `coverage/index.html`.
 
+O teste de contrato (`tests/unit/swagger-contract.test.ts`) percorre as rotas registradas no Express e falha se o Swagger divergir do código: rota não documentada ou inexistente, autenticação, perfis (`Requires … role`) e campos de body/query dos DTOs Zod.
+
 Os testes E2E usam Supertest importando `createApp()` diretamente — **não é necessário** subir o servidor manualmente. PostgreSQL deve estar rodando.
 
 ### Primeira execução
@@ -868,6 +870,7 @@ Referência completa: [`.env.example`](.env.example)
 | ------ | ------------------------ | ---------------------------- |
 | GET    | `/`                      | Metadados da API e links     |
 | HEAD   | `/`                      | Disponibilidade da raiz      |
+| GET    | `/api/v1`                | Metadados da versão          |
 | GET    | `/api/v1/health`         | Health check básico (legado) |
 | GET    | `/api/v1/health/live`    | Liveness probe               |
 | GET    | `/api/v1/health/ready`   | Readiness probe              |

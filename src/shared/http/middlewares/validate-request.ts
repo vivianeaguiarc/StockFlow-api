@@ -6,8 +6,21 @@ import { AppError } from '../../errors/AppError.js'
 
 type RequestSource = 'body' | 'query' | 'params'
 
+export interface ValidationTarget {
+  schema: ZodSchema
+  source: RequestSource
+}
+
+// Guarda o schema de cada middleware, para o teste de contrato comparar
+// os DTOs com o Swagger. Não altera o comportamento.
+const validationTargets = new WeakMap<object, ValidationTarget>()
+
+export function getValidationTarget(handler: unknown): ValidationTarget | undefined {
+  return typeof handler === 'function' ? validationTargets.get(handler) : undefined
+}
+
 export function validateRequest(schema: ZodSchema, source: RequestSource = 'body') {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  const middleware = (req: Request, _res: Response, next: NextFunction): void => {
     try {
       const parsed = schema.parse(req[source])
 
@@ -33,4 +46,7 @@ export function validateRequest(schema: ZodSchema, source: RequestSource = 'body
       next(error)
     }
   }
+
+  validationTargets.set(middleware, { schema, source })
+  return middleware
 }

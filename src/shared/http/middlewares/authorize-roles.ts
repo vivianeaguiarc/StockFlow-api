@@ -6,8 +6,16 @@ import { AppError } from '../../errors/AppError.js'
 const UNAUTHORIZED_MESSAGE = 'Unauthorized'
 const FORBIDDEN_MESSAGE = 'Forbidden'
 
+// Guarda quais perfis cada middleware aceita, para o teste de contrato
+// comparar as rotas reais com o Swagger. Não altera o comportamento.
+const allowedRolesByMiddleware = new WeakMap<object, readonly UserRole[]>()
+
+export function getAllowedRoles(handler: unknown): readonly UserRole[] | undefined {
+  return typeof handler === 'function' ? allowedRolesByMiddleware.get(handler) : undefined
+}
+
 export function authorizeRoles(...allowedRoles: UserRole[]) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  const middleware = (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       next(new AppError(UNAUTHORIZED_MESSAGE, 401))
       return
@@ -20,6 +28,9 @@ export function authorizeRoles(...allowedRoles: UserRole[]) {
 
     next()
   }
+
+  allowedRolesByMiddleware.set(middleware, [...allowedRoles])
+  return middleware
 }
 
 /** Alias for authorizeRoles — restricts access to the given roles. */
