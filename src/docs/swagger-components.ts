@@ -689,7 +689,10 @@ export const swaggerComponents = {
       properties: {
         type: { type: 'string', enum: ['IN', 'OUT', 'ADJUSTMENT'] },
         quantity: { type: 'integer', minimum: 0, maximum: 2147483647 },
-        reason: { type: 'string' },
+        reason: {
+          type: 'string',
+          description: 'Required (non-blank) when type is ADJUSTMENT; optional for IN and OUT.',
+        },
       },
       required: ['type', 'quantity'],
     },
@@ -714,7 +717,10 @@ export const swaggerComponents = {
         productId: { type: 'string' },
         type: { type: 'string', enum: ['IN', 'OUT', 'ADJUSTMENT'] },
         quantity: { type: 'integer', minimum: 0, maximum: 2147483647 },
-        reason: { type: 'string' },
+        reason: {
+          type: 'string',
+          description: 'Required (non-blank) when type is ADJUSTMENT; optional for IN and OUT.',
+        },
       },
       required: ['productId', 'type', 'quantity'],
     },

@@ -28,6 +28,16 @@ export const createMovementSchema = z
         path: ['quantity'],
       })
     }
+
+    // Ajuste sobrescreve o estoque sem uma operação real por trás (diferente de
+    // IN/OUT), então o motivo é o único registro de por que o número mudou.
+    if (data.type === 'ADJUSTMENT' && !data.reason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Reason is required for ADJUSTMENT movements',
+        path: ['reason'],
+      })
+    }
   })
 
 export type CreateMovementDto = z.infer<typeof createMovementSchema>

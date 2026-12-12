@@ -125,6 +125,46 @@ describe('Stock Movements E2E', () => {
     expect(product.body.data.quantity).toBe(42)
   })
 
+  it.each([
+    ['without reason', {}],
+    ['with a blank reason', { reason: '   ' }],
+  ])('rejects ADJUSTMENT %s with 422 and keeps the stock', async (_label, extra) => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const productId = await createProduct(admin.accessToken, uniqueSuffix(), 10)
+
+    const response = await request(app)
+      .post(`/api/v1/products/${productId}/stock-movements`)
+      .set(authHeader(admin.accessToken))
+      .send({ type: 'ADJUSTMENT', quantity: 3, ...extra })
+      .expect(422)
+
+    expect(response.body).toMatchObject({
+      message: 'Reason is required for ADJUSTMENT movements',
+      error: { code: 'VALIDATION_ERROR' },
+    })
+
+    const product = await request(app)
+      .get(`/api/v1/products/${productId}`)
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+    expect(product.body.data.quantity).toBe(10)
+  })
+
+  it('still accepts IN and OUT without reason', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const productId = await createProduct(admin.accessToken, uniqueSuffix(), 10)
+
+    for (const type of ['IN', 'OUT']) {
+      await request(app)
+        .post(`/api/v1/products/${productId}/stock-movements`)
+        .set(authHeader(admin.accessToken))
+        .send({ type, quantity: 1 })
+        .expect(201)
+    }
+  })
+
   it('returns 404 for non-existent product', async () => {
     const admin = await registerCompanyAndAdmin()
     companyIds.push(admin.companyId)
