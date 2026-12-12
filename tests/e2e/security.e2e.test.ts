@@ -71,4 +71,16 @@ describe('Security hardening (e2e)', () => {
     })
     expect(response.body).not.toHaveProperty('stack')
   })
+
+  it('returns VALIDATION_ERROR (not INTERNAL_SERVER_ERROR) for an invalid body (422)', async () => {
+    const response = await request(app)
+      .post(apiPath('/auth/login'))
+      .send({ email: 'not-an-email', password: '' })
+      .expect(422)
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: { code: 'VALIDATION_ERROR' },
+    })
+  })
 })

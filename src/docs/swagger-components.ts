@@ -45,6 +45,7 @@ export const swaggerComponents = {
                 'PAYLOAD_TOO_LARGE',
                 'INTERNAL_SERVER_ERROR',
                 'SERVICE_UNAVAILABLE',
+                'DEMO_READ_ONLY',
               ],
             },
             details: {

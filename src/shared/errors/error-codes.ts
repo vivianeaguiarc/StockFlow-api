@@ -16,6 +16,7 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
 export function resolveErrorCode(statusCode: number): ErrorCode {
   switch (statusCode) {
     case 400:
+    case 422:
       return ERROR_CODES.VALIDATION_ERROR
     case 401:
       return ERROR_CODES.UNAUTHORIZED
