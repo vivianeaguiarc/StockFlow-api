@@ -319,4 +319,30 @@ describe('Inventory Movements E2E', () => {
       .send({ productId, type: 'ADJUSTMENT', quantity: 3, reason: 'Physical count' })
       .expect(201)
   })
+
+  it('keeps recording STOCK_ENTRY with the summarized payload in the audit log', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const productId = await createProductWithStock(admin.accessToken, uniqueSuffix(), 10)
+
+    const created = await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .send({ productId, type: 'IN', quantity: 5, reason: 'Restock' })
+      .expect(201)
+
+    const logs = await request(app)
+      .get('/api/v1/audit/logs?action=STOCK_ENTRY&entity=StockMovement')
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    const log = (logs.body.data as Array<Record<string, unknown>>).find(
+      (item) => item.entityId === created.body.data.id,
+    )
+    expect(log).toMatchObject({
+      action: 'STOCK_ENTRY',
+      oldValue: { productId, quantity: 10 },
+      newValue: { productId, quantity: 15, type: 'IN', reason: 'Restock' },
+    })
+  })
 })

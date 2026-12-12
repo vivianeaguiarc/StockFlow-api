@@ -49,5 +49,12 @@ export interface StockMovementsRepository {
     take: number,
   ): Promise<StockMovementWithRelations[]>
   count(where: Prisma.StockMovementWhereInput): Promise<number>
+  findPage(
+    where: Prisma.StockMovementWhereInput,
+    skip: number,
+    take: number,
+    orderBy: Prisma.StockMovementOrderByWithRelationInput,
+  ): Promise<StockMovement[]>
+  findByIdInCompany(companyId: string, movementId: string): Promise<StockMovement | null>
   productExistsInCompany(companyId: string, productId: string): Promise<boolean>
 }

@@ -138,4 +138,40 @@ describe('StockMovementsService', () => {
       statusCode: 404,
     } satisfies Partial<AppError>)
   })
+
+  it('uses the audit action and payload given by the caller', async () => {
+    vi.mocked(repository.lockProductForMovement).mockResolvedValue({
+      id: 'product-1',
+      quantity: 10,
+    })
+    vi.mocked(repository.createMovement).mockResolvedValue({
+      id: 'movement-2',
+      companyId: 'company-1',
+      productId: 'product-1',
+      userId: 'user-1',
+      type: StockMovementType.OUT,
+      quantity: 4,
+      previousQuantity: 10,
+      newQuantity: 6,
+      reason: null,
+      createdAt: new Date(),
+    })
+
+    const service = new StockMovementsService(repository)
+    await service.create(
+      'company-1',
+      'user-1',
+      'product-1',
+      { type: 'OUT', quantity: 4 },
+      undefined,
+      {
+        action: AuditAction.STOCK_EXIT,
+        buildNewValue: (movement) => ({ quantity: movement.newQuantity }),
+      },
+    )
+
+    expect(auditLogger.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: AuditAction.STOCK_EXIT, newValue: { quantity: 6 } }),
+    )
+  })
 })

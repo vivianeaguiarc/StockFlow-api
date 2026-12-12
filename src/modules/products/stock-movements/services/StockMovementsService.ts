@@ -21,15 +21,31 @@ import {
 import { buildStockMovementsListWhere } from '../utils/build-stock-movements-list-where.js'
 import { calculateStockQuantities } from '../utils/calculate-stock-quantities.js'
 
+/**
+ * Permite a cada endpoint manter o registro de auditoria que já gravava:
+ * /products usa CREATE_STOCK_MOVEMENT com a resposta completa; /inventory
+ * usa STOCK_ENTRY/EXIT/ADJUSTMENT com um resumo.
+ */
+export type StockMovementAuditOptions = {
+  action?: AuditAction
+  buildNewValue?: (movement: StockMovementResponseDto) => Record<string, unknown>
+}
+
 export class StockMovementsService {
   constructor(private readonly repository: StockMovementsRepository = stockMovementsRepository) {}
 
+  /**
+   * Único caminho de escrita de movimentação de estoque: trava o produto,
+   * calcula, atualiza o saldo, grava a movimentação, audita e limpa o cache.
+   * Usado por POST /products/:id/stock-movements e POST /inventory/movements.
+   */
   async create(
     companyId: string,
     userId: string,
     productId: string,
     data: CreateStockMovementDto,
     auditContext?: AuditContext,
+    audit: StockMovementAuditOptions = {},
   ): Promise<StockMovementResponseDto> {
     const movement = await this.repository.runInTransaction(async (tx) => {
       const product = await this.repository.lockProductForMovement(companyId, productId, tx)
@@ -67,14 +83,14 @@ export class StockMovementsService {
       await auditLogger.log({
         companyId,
         userId,
-        action: AuditAction.CREATE_STOCK_MOVEMENT,
+        action: audit.action ?? AuditAction.CREATE_STOCK_MOVEMENT,
         entity: 'StockMovement',
         entityId: createdMovement.id,
         oldValue: {
           productId: product.id,
           quantity: previousQuantity,
         },
-        newValue: response,
+        newValue: audit.buildNewValue ? audit.buildNewValue(response) : response,
         tx,
         ...auditContext,
       })

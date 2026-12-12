@@ -1,87 +1,58 @@
 import { AuditAction, type StockMovement, StockMovementType } from '@prisma/client'
 
 import type { AuditContext } from '../../../shared/audit/audit-context.js'
-import { invalidateProductRelatedCache } from '../../../shared/cache/cache-invalidation.js'
-import { prisma } from '../../../shared/database/prisma.js'
 import type { PaginationQuery } from '../../../shared/dtos/pagination-query.dto.js'
 import { AppError } from '../../../shared/errors/AppError.js'
 import { buildOrderBy, executePaginatedQuery } from '../../../shared/utils/pagination.js'
-import { auditLogger } from '../../audit/services/AuditLoggerService.js'
-import { stockMovementsRepository } from '../../products/stock-movements/repositories/index.js'
-import { calculateStockQuantities } from '../../products/stock-movements/utils/calculate-stock-quantities.js'
+import {
+  type StockMovementsRepository,
+  stockMovementsRepository,
+} from '../../products/stock-movements/repositories/index.js'
+import { StockMovementsService } from '../../products/stock-movements/services/StockMovementsService.js'
 import type {
   CreateMovementDto,
   MovementResponseDto,
   PaginatedMovementsResponseDto,
 } from '../dtos/create-movement.dto.js'
 
+/**
+ * Endpoints legados /inventory/movements (marcados como deprecated no Swagger).
+ * Não tem lógica de escrita própria: delega ao StockMovementsService, que é o
+ * único caminho que altera estoque. Só mantém o formato de resposta e o
+ * registro de auditoria que este endpoint sempre teve.
+ */
 export class InventoryService {
+  constructor(
+    private readonly repository: StockMovementsRepository = stockMovementsRepository,
+    private readonly stockMovementsService: StockMovementsService = new StockMovementsService(
+      repository,
+    ),
+  ) {}
+
   async createMovement(
     companyId: string,
     userId: string,
     data: CreateMovementDto,
     auditContext?: AuditContext,
   ): Promise<MovementResponseDto> {
-    const movement = await prisma.$transaction(async (tx) => {
-      const product = await stockMovementsRepository.lockProductForMovement(
-        companyId,
-        data.productId,
-        tx,
-      )
+    const movementType = data.type as StockMovementType
 
-      if (!product) {
-        throw new AppError('Product not found', 404)
-      }
-
-      const previousQuantity = product.quantity
-      const movementType = data.type as StockMovementType
-      const { newQuantity, movementQuantity } = calculateStockQuantities(
-        movementType,
-        data.quantity,
-        previousQuantity,
-      )
-
-      await stockMovementsRepository.updateProductQuantity(product.id, newQuantity, tx)
-
-      const createdMovement = await tx.stockMovement.create({
-        data: {
-          companyId,
-          productId: product.id,
-          userId,
-          type: movementType,
-          quantity: movementQuantity,
-          previousQuantity,
-          newQuantity,
-          reason: data.reason ?? null,
-        },
-      })
-
-      await auditLogger.log({
-        companyId,
-        userId,
+    return this.stockMovementsService.create(
+      companyId,
+      userId,
+      data.productId,
+      { type: data.type, quantity: data.quantity, reason: data.reason },
+      auditContext,
+      {
         action: this.mapMovementTypeToAuditAction(movementType),
-        entity: 'StockMovement',
-        entityId: createdMovement.id,
-        oldValue: {
-          productId: product.id,
-          quantity: previousQuantity,
-        },
-        newValue: {
-          productId: product.id,
-          quantity: newQuantity,
-          type: movementType,
-          reason: data.reason ?? null,
-        },
-        tx,
-        ...auditContext,
-      })
-
-      return createdMovement
-    })
-
-    await invalidateProductRelatedCache(companyId, data.productId)
-
-    return this.toResponse(movement)
+        buildNewValue: (movement) => ({
+          productId: movement.productId,
+          quantity: movement.newQuantity,
+          type: movement.type,
+          reason: movement.reason,
+        }),
+      },
+    )
   }
 
   async listMovements(
@@ -90,20 +61,13 @@ export class InventoryService {
   ): Promise<PaginatedMovementsResponseDto> {
     const { page, pageSize, sortOrder } = query
     const orderBy = buildOrderBy('createdAt', sortOrder, ['createdAt'] as const, 'createdAt')
-
     const where = { companyId }
 
     const result = await executePaginatedQuery({
       page,
       pageSize,
-      findMany: (skip, take) =>
-        prisma.stockMovement.findMany({
-          where,
-          skip,
-          take,
-          orderBy,
-        }),
-      count: () => prisma.stockMovement.count({ where }),
+      findMany: (skip, take) => this.repository.findPage(where, skip, take, orderBy),
+      count: () => this.repository.count(where),
     })
 
     return {
@@ -113,12 +77,7 @@ export class InventoryService {
   }
 
   async getMovementById(companyId: string, movementId: string): Promise<MovementResponseDto> {
-    const movement = await prisma.stockMovement.findFirst({
-      where: {
-        id: movementId,
-        companyId,
-      },
-    })
+    const movement = await this.repository.findByIdInCompany(companyId, movementId)
 
     if (!movement) {
       throw new AppError('Movement not found', 404)

@@ -13,6 +13,8 @@ export function createStockMovementsRepositoryMock(
     findMany: vi.fn(),
     count: vi.fn(),
     productExistsInCompany: vi.fn(),
+    findPage: vi.fn(),
+    findByIdInCompany: vi.fn(),
     ...overrides,
   }
 }
