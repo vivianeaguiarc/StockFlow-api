@@ -219,7 +219,7 @@ export const swaggerPaths = {
       tags: ['Health'],
       summary: 'Detailed health status',
       description:
-        'Returns application metadata and dependency status for observability and diagnostics.',
+        'Returns application metadata and dependency status for observability and diagnostics. Subject to the global rate limit (it queries PostgreSQL and Redis on every call).',
       responses: {
         '200': {
           description: 'Detailed health information',
