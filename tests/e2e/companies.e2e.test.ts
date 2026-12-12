@@ -206,4 +206,32 @@ describe('Companies E2E', () => {
       companyId: admin.companyId,
     })
   })
+
+  it('soft deletes the own company and blocks access afterwards', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    await request(app)
+      .delete(`/api/v1/companies/${admin.companyId}`)
+      .set(authHeader(admin.accessToken))
+      .expect(204)
+
+    const afterDelete = await request(app)
+      .get('/api/v1/companies/me')
+      .set(authHeader(admin.accessToken))
+    expect(afterDelete.status).toBe(401)
+  })
+
+  it('does not delete another company', async () => {
+    const companyA = await registerCompanyAndAdmin(`del-a-${uniqueSuffix()}`)
+    const companyB = await registerCompanyAndAdmin(`del-b-${uniqueSuffix()}`)
+    companyIds.push(companyA.companyId, companyB.companyId)
+
+    const response = await request(app)
+      .delete(`/api/v1/companies/${companyB.companyId}`)
+      .set(authHeader(companyA.accessToken))
+    expect(response.status).toBe(404)
+
+    await request(app).get('/api/v1/companies/me').set(authHeader(companyB.accessToken)).expect(200)
+  })
 })

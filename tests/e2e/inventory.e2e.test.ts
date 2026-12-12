@@ -204,4 +204,100 @@ describe('Inventory Movements E2E', () => {
       })
       .expect(404)
   })
+
+  it('lists movements of the company with pagination, newest first', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const productId = await createProductWithStock(admin.accessToken, uniqueSuffix(), 10)
+
+    for (const quantity of [1, 2, 3]) {
+      await request(app)
+        .post('/api/v1/inventory/movements')
+        .set(authHeader(admin.accessToken))
+        .send({ productId, type: 'IN', quantity, reason: `Restock ${quantity}` })
+        .expect(201)
+    }
+
+    const page1 = await request(app)
+      .get('/api/v1/inventory/movements?page=1&pageSize=2&sortOrder=desc')
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    expect(page1.body.data).toHaveLength(2)
+    expect(page1.body.data[0]).toMatchObject({ productId, type: 'IN', quantity: 3 })
+    expect(page1.body.pagination).toMatchObject({
+      page: 1,
+      limit: 2,
+      totalItems: 3,
+      totalPages: 2,
+      hasNextPage: true,
+    })
+
+    const page2 = await request(app)
+      .get('/api/v1/inventory/movements?page=2&pageSize=2&sortOrder=desc')
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    expect(page2.body.data).toHaveLength(1)
+    expect(page2.body.data[0]).toMatchObject({ quantity: 1 })
+  })
+
+  it('returns 400 for an invalid pagination query', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    await request(app)
+      .get('/api/v1/inventory/movements?page=0')
+      .set(authHeader(admin.accessToken))
+      .expect(400)
+  })
+
+  it('gets a movement by id and hides it from another company', async () => {
+    const companyA = await registerCompanyAndAdmin(`inv-get-a-${uniqueSuffix()}`)
+    const companyB = await registerCompanyAndAdmin(`inv-get-b-${uniqueSuffix()}`)
+    companyIds.push(companyA.companyId, companyB.companyId)
+    const productId = await createProductWithStock(companyA.accessToken, uniqueSuffix(), 10)
+
+    const created = await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(companyA.accessToken))
+      .send({ productId, type: 'OUT', quantity: 4, reason: 'Sale' })
+      .expect(201)
+    const movementId = created.body.data.id as string
+
+    const found = await request(app)
+      .get(`/api/v1/inventory/movements/${movementId}`)
+      .set(authHeader(companyA.accessToken))
+      .expect(200)
+
+    expect(found.body.data).toMatchObject({
+      id: movementId,
+      productId,
+      type: 'OUT',
+      quantity: 4,
+      previousQuantity: 10,
+      newQuantity: 6,
+    })
+
+    await request(app)
+      .get(`/api/v1/inventory/movements/${movementId}`)
+      .set(authHeader(companyB.accessToken))
+      .expect(404)
+
+    const otherList = await request(app)
+      .get('/api/v1/inventory/movements')
+      .set(authHeader(companyB.accessToken))
+      .expect(200)
+    expect(otherList.body.data).toHaveLength(0)
+  })
+
+  it('returns 404 for an unknown movement id', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    await request(app)
+      .get('/api/v1/inventory/movements/does-not-exist')
+      .set(authHeader(admin.accessToken))
+      .expect(404)
+  })
 })
