@@ -78,6 +78,12 @@ jobs:
       - name: Run database migrations
         run: pnpm exec prisma migrate deploy
 
+      # Falha se o banco gerado pelas migrations divergir do schema.prisma.
+      # Sem isso, a divergência só aparece quando alguém roda `migrate dev`
+      # e o Prisma enfia a "correção" na migration da pessoa sem aviso.
+      - name: Check schema drift
+        run: pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
       - name: Test
         run: pnpm test
 
