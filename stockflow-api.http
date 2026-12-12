@@ -99,16 +99,16 @@ Content-Type: application/json
 ### List Users
 GET {{baseUrl}}/users?page=1&limit=10&sortBy=createdAt&sortOrder=desc
 
-### List users with filters
-
+### List users by name (partial match)
 GET {{baseUrl}}/users?name=vivi
-GET {{baseUrl}}/users?email=gmail
-GET {{baseUrl}}/users?role=ADMIN
-GET {{baseUrl}}/users?page=1&limit=10&role=MANAGER
 Authorization: Bearer {{accessToken}}
 
-### Search Users
-GET {{baseUrl}}/users?search=joao&role=USER&status=ACTIVE
+### List users by email (partial match)
+GET {{baseUrl}}/users?email=gmail
+Authorization: Bearer {{accessToken}}
+
+### List users by role
+GET {{baseUrl}}/users?page=1&limit=10&role=MANAGER
 Authorization: Bearer {{accessToken}}
 
 ### Get User By Id
@@ -257,6 +257,7 @@ Content-Type: application/json
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{accessToken}}
 
+### List Stock Movements (whole company)
 GET {{baseUrl}}/stock-movements?page=1&limit=10
 Authorization: Bearer {{accessToken}}
 
@@ -279,7 +280,29 @@ Content-Type: application/json
   "reason": "Initial stock entry"
 }
 
-### Create Inventory Movement - IN
+### Create Stock Movement - OUT (product scoped)
+POST {{baseUrl}}/products/{{productId}}/stock-movements
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "type": "OUT",
+  "quantity": 2,
+  "reason": "Customer sale"
+}
+
+### Create Stock Movement - ADJUSTMENT (reason required)
+POST {{baseUrl}}/products/{{productId}}/stock-movements
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "type": "ADJUSTMENT",
+  "quantity": 20,
+  "reason": "Inventory correction after manual count"
+}
+
+### [Deprecated] Create Inventory Movement - use the product scoped route above
 POST {{baseUrl}}/inventory/movements
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
@@ -291,32 +314,8 @@ Content-Type: application/json
   "reason": "Initial stock entry"
 }
 
-### Create Inventory Movement - OUT
-POST {{baseUrl}}/inventory/movements
-Authorization: Bearer {{accessToken}}
-Content-Type: application/json
-
-{
-  "productId": "{{productId}}",
-  "type": "OUT",
-  "quantity": 2,
-  "reason": "Customer sale"
-}
-
-### Create Inventory Movement - ADJUSTMENT
-POST {{baseUrl}}/inventory/movements
-Authorization: Bearer {{accessToken}}
-Content-Type: application/json
-
-{
-  "productId": "{{productId}}",
-  "type": "ADJUSTMENT",
-  "quantity": 20,
-  "reason": "Inventory correction after manual count"
-}
-
-### List Inventory Movements
-GET {{baseUrl}}/inventory/movements?page=1&pageSize=10&sortBy=createdAt&sortOrder=desc
+### [Deprecated] List Inventory Movements - use GET /stock-movements
+GET {{baseUrl}}/inventory/movements?page=1&pageSize=10
 Authorization: Bearer {{accessToken}}
 
 ### Get Inventory Movement By Id
