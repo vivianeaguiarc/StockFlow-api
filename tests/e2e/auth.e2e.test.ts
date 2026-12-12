@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createApp } from '../../src/app.js'
 import { getAuthTokens, getResponseData } from '../helpers/api-response.js'
+import { cleanupCompany } from '../helpers/cleanup.js'
 
 const app = createApp()
 
@@ -227,5 +228,30 @@ describe('POST /api/auth/logout', () => {
       .post('/api/v1/auth/logout')
       .send({ refreshToken: 'invalid-token' })
       .expect(204)
+  })
+
+  // Comportamento documentado (não é bug): o sanitizeRequestMiddleware global
+  // apara as pontas de todas as strings do body, inclusive a senha. Como isso
+  // acontece igual no cadastro e no login, ninguém fica trancado para fora.
+  // Mudar exigiria migrar quem já cadastrou senha com espaço nas pontas.
+  it('trims surrounding spaces of the password consistently on register and login', async () => {
+    const suffix = createUniqueId()
+    const email = `trim-${suffix}@test.com`
+
+    const register = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        company: { name: `Trim Co ${suffix}`, email: `trim-company-${suffix}@test.com` },
+        admin: { firstName: 'Trim', lastName: 'Test', email, password: '  Senha12345  ' },
+      })
+      .expect(201)
+
+    try {
+      for (const password of ['Senha12345', '  Senha12345  ']) {
+        await request(app).post('/api/v1/auth/login').send({ email, password }).expect(200)
+      }
+    } finally {
+      await cleanupCompany(register.body.data.company.id as string)
+    }
   })
 })

@@ -388,6 +388,54 @@ export const swaggerPaths = {
       },
     },
   },
+  '/api/v1/admin-only': {
+    get: {
+      tags: ['Current User'],
+      summary: 'RBAC check: ADMIN only',
+      description:
+        'Returns 200 only for ADMIN (403 for MANAGER and USER). Useful to verify role-based access control.',
+      security: secured,
+      responses: {
+        '200': {
+          description: 'Access granted',
+          content: {
+            'application/json': {
+              example: {
+                success: true,
+                message: 'Admin access granted',
+                data: { message: 'Admin access granted', role: 'ADMIN' },
+              },
+            },
+          },
+        },
+        ...defaultErrors,
+      },
+    },
+  },
+  '/api/v1/management': {
+    get: {
+      tags: ['Current User'],
+      summary: 'RBAC check: ADMIN or MANAGER',
+      description:
+        'Returns 200 for ADMIN and MANAGER (403 for USER). Useful to verify role-based access control.',
+      security: secured,
+      responses: {
+        '200': {
+          description: 'Access granted',
+          content: {
+            'application/json': {
+              example: {
+                success: true,
+                message: 'Management access granted',
+                data: { message: 'Management access granted', role: 'MANAGER' },
+              },
+            },
+          },
+        },
+        ...defaultErrors,
+      },
+    },
+  },
   '/api/v1/companies': {
     post: {
       tags: ['Companies'],

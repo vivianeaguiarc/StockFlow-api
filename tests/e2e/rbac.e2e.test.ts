@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { afterEach, describe, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   app,
@@ -46,5 +46,32 @@ describe('RBAC E2E', () => {
       .get(apiPath('/users'))
       .set(authHeader(createInvalidAccessToken()))
       .expect(401)
+  })
+
+  it.each([
+    ['/admin-only', { ADMIN: 200, MANAGER: 403, USER: 403 }, 'Admin access granted'],
+    ['/management', { ADMIN: 200, MANAGER: 200, USER: 403 }, 'Management access granted'],
+  ] as const)('enforces roles on GET %s', async (path, expected, message) => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const manager = await createUserWithRole(admin.accessToken, 'MANAGER')
+    const user = await createUserWithRole(admin.accessToken, 'USER')
+
+    await request(app).get(apiPath(path)).expect(401)
+
+    for (const [role, session] of [
+      ['ADMIN', admin],
+      ['MANAGER', manager],
+      ['USER', user],
+    ] as const) {
+      const response = await request(app)
+        .get(apiPath(path))
+        .set(authHeader(session.accessToken))
+        .expect(expected[role])
+
+      if (expected[role] === 200) {
+        expect(response.body.data).toEqual({ message, role })
+      }
+    }
   })
 })
