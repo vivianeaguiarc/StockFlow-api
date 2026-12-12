@@ -173,8 +173,11 @@ model Product {
   deletedAt    DateTime? @map("deleted_at")
 
   company            Company             @relation(fields: [companyId], references: [id])
-  category           Category?           @relation(fields: [categoryId], references: [id])
-  supplier     Supplier?      @relation(fields: [supplierId], references: [id])
+  /// onDelete: Restrict explícito: a API só faz soft delete; apagar de verdade
+  /// uma categoria/fornecedor em uso deve ser barrado pelo banco, não desligar
+  /// o produto em silêncio (o padrão implícito do Prisma seria SetNull).
+  category           Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier     Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   stockMovements StockMovement[]
 
   @@unique([companyId, sku])
