@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
+import { emailSchema } from '../../../shared/dtos/email.dto.js'
+
 export const updateCompanyCrudSchema = z
   .object({
     name: z.string().trim().min(1, 'Company name is required').optional(),
     document: z.string().trim().min(1).nullable().optional(),
-    email: z.string().trim().email('Invalid company email').optional(),
+    email: emailSchema('Invalid company email').optional(),
     phone: z.string().trim().nullable().optional(),
     active: z.boolean().optional(),
   })
