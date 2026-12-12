@@ -8,7 +8,13 @@ export const updateProductSchema = z
     description: z.string().trim().optional(),
     sku: z.string().trim().min(1, 'SKU is required').optional(),
     price: z.coerce.number().positive('Price must be greater than 0').optional(),
-    quantity: nonNegativeInt.optional(),
+    // O saldo só muda por movimentação, para que o histórico sempre explique o estoque.
+    // Rejeitado explicitamente (em vez de ignorado) para o cliente saber que não foi aplicado.
+    quantity: z
+      .never({
+        error: 'Quantity cannot be updated here; use POST /products/:id/stock-movements',
+      })
+      .optional(),
     minimumStock: nonNegativeInt.optional(),
     active: z.boolean().optional(),
     categoryId: z.string().trim().min(1).nullable().optional(),
@@ -21,7 +27,6 @@ export const updateProductSchema = z
       data.description !== undefined ||
       data.sku !== undefined ||
       data.price !== undefined ||
-      data.quantity !== undefined ||
       data.minimumStock !== undefined ||
       data.active !== undefined ||
       data.categoryId !== undefined ||

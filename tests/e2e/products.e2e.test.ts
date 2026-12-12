@@ -204,6 +204,35 @@ describe('Products E2E', () => {
       .expect(403)
   })
 
+  it('rejects quantity changes through PATCH so stock only changes via movements', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    const suffix = uniqueSuffix()
+    const created = await request(app)
+      .post('/api/v1/products')
+      .set(authHeader(admin.accessToken))
+      .send({ name: `Ledger Product ${suffix}`, sku: `ledger-${suffix}`, price: 10, quantity: 5 })
+      .expect(201)
+
+    const productId = created.body.data.id as string
+
+    const response = await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set(authHeader(admin.accessToken))
+      .send({ quantity: 9999 })
+      .expect(422)
+
+    expect(response.body.message).toContain('stock-movements')
+
+    const product = await request(app)
+      .get(`/api/v1/products/${productId}`)
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    expect(product.body.data.quantity).toBe(5)
+  })
+
   it('records CREATE_PRODUCT audit log when product is created', async () => {
     const admin = await registerCompanyAndAdmin()
     companyIds.push(admin.companyId)

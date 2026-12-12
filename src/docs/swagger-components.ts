@@ -594,7 +594,6 @@ export const swaggerComponents = {
         description: { type: 'string' },
         sku: { type: 'string' },
         price: { type: 'number', exclusiveMinimum: 0 },
-        quantity: { type: 'integer', minimum: 0 },
         minimumStock: { type: 'integer', minimum: 0 },
         active: { type: 'boolean' },
         categoryId: { type: 'string', nullable: true },
