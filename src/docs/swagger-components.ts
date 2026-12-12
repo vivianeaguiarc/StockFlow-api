@@ -191,7 +191,13 @@ export const swaggerComponents = {
     LoginRequest: {
       type: 'object',
       properties: {
-        email: { type: 'string', format: 'email', example: 'admin@stockflow.dev' },
+        email: {
+          type: 'string',
+          format: 'email',
+          example: 'admin@stockflow.dev',
+          description:
+            'Case-insensitive. All e-mails sent to the API are trimmed and stored in lowercase.',
+        },
         password: {
           type: 'string',
           format: 'password',

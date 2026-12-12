@@ -12,13 +12,25 @@ import type {
 
 export class PrismaUsersRepository implements UsersRepository {
   async findActiveByEmailWithCompany(email: string): Promise<UserWithCompany | null> {
-    return prisma.user.findFirst({
-      where: {
-        email,
-        deletedAt: null,
-      },
+    const exactMatch = await prisma.user.findFirst({
+      where: { email, deletedAt: null },
       include: { company: true },
     })
+
+    if (exactMatch) {
+      return exactMatch
+    }
+
+    // Contas gravadas antes da normalização podem ter maiúsculas no e-mail.
+    // Só aceita o resultado se for único: com duas contas que diferem apenas
+    // por maiúsculas, não há como saber qual é a certa, então nenhuma loga.
+    const legacyMatches = await prisma.user.findMany({
+      where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+      include: { company: true },
+      take: 2,
+    })
+
+    return legacyMatches.length === 1 ? (legacyMatches[0] ?? null) : null
   }
 
   async findActiveByIdWithCompany(userId: string): Promise<UserWithCompany | null> {
@@ -59,7 +71,7 @@ export class PrismaUsersRepository implements UsersRepository {
   async findActiveByEmail(email: string) {
     return prisma.user.findFirst({
       where: {
-        email,
+        email: { equals: email, mode: 'insensitive' },
         deletedAt: null,
       },
       select: { id: true },

@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
+import { emailSchema } from '../../../shared/dtos/email.dto.js'
+
 export const loginSchema = z.object({
-  email: z.string().trim().email('Invalid email'),
+  email: emailSchema('Invalid email'),
   password: z.string().min(1, 'Password is required'),
 })
 

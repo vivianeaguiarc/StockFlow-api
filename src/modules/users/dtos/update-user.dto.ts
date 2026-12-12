@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
+import { emailSchema } from '../../../shared/dtos/email.dto.js'
+
 export const updateUserSchema = z
   .object({
     firstName: z.string().trim().min(1, 'First name is required').optional(),
     lastName: z.string().trim().min(1, 'Last name is required').optional(),
-    email: z.string().trim().email('Invalid email').optional(),
+    email: emailSchema('Invalid email').optional(),
     password: z.string().min(8, 'Password must be at least 8 characters').optional(),
     role: z
       .enum(['MANAGER', 'USER'], {
