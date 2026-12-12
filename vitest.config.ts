@@ -19,14 +19,14 @@ export default defineConfig({
         // Arquivos que só reexportam (barrels): não têm lógica para testar.
         'src/**/index.ts',
       ],
-      // Piso ~2 pontos abaixo da cobertura medida em dez/2026 (linhas 87%,
-      // branches 73%, funções 95%). Falha o CI se a cobertura cair de verdade,
+      // Piso ~2 pontos abaixo da cobertura medida em dez/2026 (linhas 89,6%,
+      // branches 80,6%, funções 96,8%). Falha o CI se a cobertura cair de verdade,
       // sem quebrar por oscilação pequena. Suba os números quando ela subir.
       thresholds: {
-        statements: 85,
-        branches: 71,
-        functions: 93,
-        lines: 85,
+        statements: 87,
+        branches: 78,
+        functions: 94,
+        lines: 87,
       },
     },
   },

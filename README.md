@@ -759,7 +759,7 @@ pnpm test:watch        # modo watch
 pnpm test:coverage     # com relatório de cobertura
 ```
 
-A cobertura mede todo o `src/` (exceto `server.ts` e arquivos `index.ts` que só reexportam). O CI falha se ficar abaixo do piso definido em `vitest.config.ts` (linhas 85%, branches 71%). O relatório HTML fica em `coverage/index.html`.
+A cobertura mede todo o `src/` (exceto `server.ts` e arquivos `index.ts` que só reexportam). O CI falha se ficar abaixo do piso definido em `vitest.config.ts` (linhas 87%, branches 78%). O relatório HTML fica em `coverage/index.html`.
 
 O teste de contrato (`tests/unit/swagger-contract.test.ts`) percorre as rotas registradas no Express e falha se o Swagger divergir do código: rota não documentada ou inexistente, autenticação, perfis (`Requires … role`) e campos de body/query dos DTOs Zod.
 
