@@ -92,3 +92,73 @@ jobs:
 
       - name: Test coverage
         run: pnpm test:coverage
+
+  docker:
+    # Builda a imagem de produção e sobe o container contra um Postgres real.
+    # Pega quebras que o job acima não vê, como a do lockfile no PR #5
+    # (ERR_PNPM_LOCKFILE_CONFIG_MISMATCH) ou um "prisma: not found" no start.
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: stockflow
+          POSTGRES_PASSWORD: stockflow
+          POSTGRES_DB: stockflow_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stockflow -d stockflow_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: stockflow-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start container
+        # Segredos falsos, só para passar a validação de produção (>= 32 caracteres).
+        run: |
+          docker run -d --name stockflow-api --network host \
+            -e DATABASE_URL='postgresql://stockflow:stockflow@localhost:5432/stockflow_db?schema=public' \
+            -e JWT_ACCESS_SECRET='ci-fake-access-secret-not-for-production-use' \
+            -e JWT_REFRESH_SECRET='ci-fake-refresh-secret-not-for-production-use' \
+            -e CACHE_ENABLED=false \
+            -e RATE_LIMIT_ENABLED=false \
+            -e CORS_ORIGINS='http://localhost:3000' \
+            stockflow-api:ci
+
+      - name: Wait for readiness (migrations applied and database up)
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3333/api/v1/ready; then
+              echo
+              echo "API ready after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become ready in time"
+          exit 1
+
+      - name: Container logs
+        if: always()
+        run: docker logs stockflow-api || true
