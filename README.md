@@ -408,6 +408,11 @@ pnpm db:up
 - pnpm >= 11
 - Docker e Docker Compose
 
+> **pnpm via Corepack:** o `package.json` define a versão do pnpm em `devEngines` como faixa (`^11.28.9`).
+> Corepack anterior à 0.36 rejeita faixas com o erro _"Invalid package manager specification ... expected a semver version"_.
+> Atualize com `npm install -g corepack@latest` e rode `corepack enable pnpm`, ou instale o pnpm diretamente com `npm install -g pnpm@11` (fora da pasta do projeto).
+> O `npm install` é bloqueado de propósito: o projeto usa o lockfile do pnpm.
+
 ### 1. Clonar e instalar
 
 ```bash
@@ -418,6 +423,7 @@ cp .env.example .env
 ```
 
 Edite o `.env` e defina um `JWT_SECRET` seguro para desenvolvimento.
+Mantenha `RATE_LIMIT_ENABLED` e `CACHE_ENABLED` comentados: assim ficam ligados no `pnpm dev` e desligados automaticamente no `pnpm test`.
 
 ### 2. Subir apenas PostgreSQL (e Redis, opcional)
 
@@ -734,6 +740,27 @@ pnpm test:coverage     # com relatório de cobertura
 ```
 
 Os testes E2E usam Supertest importando `createApp()` diretamente — **não é necessário** subir o servidor manualmente. PostgreSQL deve estar rodando.
+
+### Primeira execução
+
+```bash
+pnpm install
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+pnpm db:up                    # PostgreSQL + Redis via Docker
+pnpm db:generate              # gera o Prisma Client (após instalar dependências ou mudar o schema)
+pnpm db:migrate:deploy        # aplica as migrations
+pnpm test
+```
+
+Os testes usam o banco do `DATABASE_URL` do `.env` e removem os dados que criam.
+
+### Problemas comuns
+
+| Sintoma                                                               | Causa                                     | Solução                                                  |
+| --------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| `@prisma/client did not initialize yet`                               | Prisma Client não gerado                  | `pnpm db:generate`                                       |
+| Quase todos os e2e falham com `429 Too Many Requests`                 | `RATE_LIMIT_ENABLED=true` ativo no `.env` | Comente `RATE_LIMIT_ENABLED` e `CACHE_ENABLED` no `.env` |
+| `Invalid package manager specification ... expected a semver version` | Corepack < 0.36                           | Veja a nota em [Pré-requisitos](#pré-requisitos)         |
 
 Estrutura:
 
