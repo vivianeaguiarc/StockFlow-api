@@ -739,6 +739,8 @@ export const swaggerComponents = {
         userId: { type: 'string', nullable: true },
         action: {
           type: 'string',
+          description:
+            'Stock movements are recorded as STOCK_ENTRY, STOCK_EXIT or STOCK_ADJUSTMENT. CREATE_STOCK_MOVEMENT only appears in logs written before 2026-12-12.',
           enum: [
             'CREATE',
             'UPDATE',

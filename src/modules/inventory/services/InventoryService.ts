@@ -1,4 +1,4 @@
-import { AuditAction, type StockMovement, StockMovementType } from '@prisma/client'
+import type { StockMovement } from '@prisma/client'
 
 import type { AuditContext } from '../../../shared/audit/audit-context.js'
 import type { PaginationQuery } from '../../../shared/dtos/pagination-query.dto.js'
@@ -18,8 +18,7 @@ import type {
 /**
  * Endpoints legados /inventory/movements (marcados como deprecated no Swagger).
  * Não tem lógica de escrita própria: delega ao StockMovementsService, que é o
- * único caminho que altera estoque. Só mantém o formato de resposta e o
- * registro de auditoria que este endpoint sempre teve.
+ * único caminho que altera estoque. Só mantém o formato de resposta.
  */
 export class InventoryService {
   constructor(
@@ -35,23 +34,12 @@ export class InventoryService {
     data: CreateMovementDto,
     auditContext?: AuditContext,
   ): Promise<MovementResponseDto> {
-    const movementType = data.type as StockMovementType
-
     return this.stockMovementsService.create(
       companyId,
       userId,
       data.productId,
       { type: data.type, quantity: data.quantity, reason: data.reason },
       auditContext,
-      {
-        action: this.mapMovementTypeToAuditAction(movementType),
-        buildNewValue: (movement) => ({
-          productId: movement.productId,
-          quantity: movement.newQuantity,
-          type: movement.type,
-          reason: movement.reason,
-        }),
-      },
     )
   }
 
@@ -84,21 +72,6 @@ export class InventoryService {
     }
 
     return this.toResponse(movement)
-  }
-
-  private mapMovementTypeToAuditAction(type: StockMovementType): AuditAction {
-    switch (type) {
-      case StockMovementType.IN:
-        return AuditAction.STOCK_ENTRY
-      case StockMovementType.OUT:
-        return AuditAction.STOCK_EXIT
-      case StockMovementType.ADJUSTMENT:
-        return AuditAction.STOCK_ADJUSTMENT
-      default: {
-        const exhaustiveCheck: never = type
-        throw new AppError(`Unsupported movement type: ${String(exhaustiveCheck)}`, 400)
-      }
-    }
   }
 
   private toResponse(movement: StockMovement): MovementResponseDto {

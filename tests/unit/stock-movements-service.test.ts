@@ -26,7 +26,7 @@ describe('StockMovementsService', () => {
     vi.mocked(repository.runInTransaction).mockImplementation(async (fn) => fn({} as never))
   })
 
-  it('creates IN movement and records CREATE_STOCK_MOVEMENT audit log', async () => {
+  it('creates IN movement and records STOCK_ENTRY audit log', async () => {
     const product = buildProduct({ id: 'product-1', quantity: 10 })
 
     vi.mocked(repository.lockProductForMovement).mockResolvedValue({
@@ -61,7 +61,7 @@ describe('StockMovementsService', () => {
     )
     expect(auditLogger.log).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: AuditAction.CREATE_STOCK_MOVEMENT,
+        action: AuditAction.STOCK_ENTRY,
         entity: 'StockMovement',
       }),
     )
@@ -139,39 +139,40 @@ describe('StockMovementsService', () => {
     } satisfies Partial<AppError>)
   })
 
-  it('uses the audit action and payload given by the caller', async () => {
-    vi.mocked(repository.lockProductForMovement).mockResolvedValue({
-      id: 'product-1',
-      quantity: 10,
-    })
-    vi.mocked(repository.createMovement).mockResolvedValue({
-      id: 'movement-2',
-      companyId: 'company-1',
-      productId: 'product-1',
-      userId: 'user-1',
-      type: StockMovementType.OUT,
-      quantity: 4,
-      previousQuantity: 10,
-      newQuantity: 6,
-      reason: null,
-      createdAt: new Date(),
-    })
+  it.each([
+    ['OUT', 4, 6, AuditAction.STOCK_EXIT],
+    ['ADJUSTMENT', 7, 7, AuditAction.STOCK_ADJUSTMENT],
+  ] as const)(
+    'records %s with audit action %s and the full movement as newValue',
+    async (type, quantity, newQuantity, action) => {
+      vi.mocked(repository.lockProductForMovement).mockResolvedValue({
+        id: 'product-1',
+        quantity: 10,
+      })
+      const created = {
+        id: 'movement-2',
+        companyId: 'company-1',
+        productId: 'product-1',
+        userId: 'user-1',
+        type: StockMovementType[type],
+        quantity,
+        previousQuantity: 10,
+        newQuantity,
+        reason: 'Reason',
+        createdAt: new Date(),
+      }
+      vi.mocked(repository.createMovement).mockResolvedValue(created)
 
-    const service = new StockMovementsService(repository)
-    await service.create(
-      'company-1',
-      'user-1',
-      'product-1',
-      { type: 'OUT', quantity: 4 },
-      undefined,
-      {
-        action: AuditAction.STOCK_EXIT,
-        buildNewValue: (movement) => ({ quantity: movement.newQuantity }),
-      },
-    )
+      const service = new StockMovementsService(repository)
+      await service.create('company-1', 'user-1', 'product-1', {
+        type,
+        quantity,
+        reason: 'Reason',
+      })
 
-    expect(auditLogger.log).toHaveBeenCalledWith(
-      expect.objectContaining({ action: AuditAction.STOCK_EXIT, newValue: { quantity: 6 } }),
-    )
-  })
+      expect(auditLogger.log).toHaveBeenCalledWith(
+        expect.objectContaining({ action, newValue: created }),
+      )
+    },
+  )
 })
