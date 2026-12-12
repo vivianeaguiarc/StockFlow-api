@@ -8,9 +8,11 @@ import { InventoryController } from '../controllers/InventoryController.js'
 import { createMovementSchema } from '../dtos/create-movement.dto.js'
 import { InventoryService } from '../services/InventoryService.js'
 
-// RFC 9745: avisa clientes HTTP de que /inventory está deprecated desde
-// 2026-12-12 e aponta para a documentação. O caminho recomendado é
-// /products/{productId}/stock-movements (mesma regra de negócio).
+// RFC 9745: avisa clientes HTTP de que estas rotas estão deprecated desde
+// 2026-12-12 e aponta para a documentação. Substitutos (mesma regra de negócio):
+//   POST /inventory/movements -> POST /products/{productId}/stock-movements
+//   GET  /inventory/movements -> GET  /stock-movements
+// GET /inventory/movements/:id NÃO é marcada: ainda não há rota equivalente.
 export const INVENTORY_DEPRECATION_DATE = '@1797033600'
 
 function markDeprecated(_req: Request, res: Response, next: NextFunction): void {
@@ -23,10 +25,9 @@ export function createInventoryRoutes(): Router {
   const router = Router()
   const inventoryController = new InventoryController(new InventoryService())
 
-  router.use(markDeprecated)
-
   router.post(
     '/movements',
+    markDeprecated,
     authenticate,
     authorizeRoles('ADMIN', 'MANAGER'),
     validateRequest(createMovementSchema),
@@ -35,6 +36,7 @@ export function createInventoryRoutes(): Router {
 
   router.get(
     '/movements',
+    markDeprecated,
     authenticate,
     authorizeRoles('ADMIN', 'MANAGER'),
     validateRequest(paginationQuerySchema, 'query'),

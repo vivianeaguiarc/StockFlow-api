@@ -105,7 +105,7 @@ const swaggerDefinition = {
     {
       name: 'Inventory',
       description:
-        'Deprecated stock movement endpoints (IN, OUT, ADJUSTMENT). Use Products → stock-movements.',
+        'Legacy stock movement endpoints. Create and list are deprecated (use Products → stock-movements and GET /stock-movements); get by ID is still supported.',
     },
     { name: 'Dashboard', description: 'Company metrics and operational insights (Redis-cached).' },
   ],
