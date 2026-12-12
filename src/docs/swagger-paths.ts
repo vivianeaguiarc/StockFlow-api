@@ -108,6 +108,23 @@ export const swaggerPaths = {
       },
     },
   },
+  '/api/v1': {
+    get: {
+      tags: ['Root'],
+      summary: 'API version metadata',
+      description: 'Public. Returns the API name, version and description.',
+      responses: {
+        '200': {
+          description: 'API metadata',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/SuccessResponse' },
+            },
+          },
+        },
+      },
+    },
+  },
   '/api/v1/health': {
     get: {
       tags: ['Health'],
@@ -393,7 +410,7 @@ export const swaggerPaths = {
       tags: ['Current User'],
       summary: 'RBAC check: ADMIN only',
       description:
-        'Returns 200 only for ADMIN (403 for MANAGER and USER). Useful to verify role-based access control.',
+        'Requires ADMIN role. Returns 403 for MANAGER and USER. Useful to verify role-based access control.',
       security: secured,
       responses: {
         '200': {
@@ -417,7 +434,7 @@ export const swaggerPaths = {
       tags: ['Current User'],
       summary: 'RBAC check: ADMIN or MANAGER',
       description:
-        'Returns 200 for ADMIN and MANAGER (403 for USER). Useful to verify role-based access control.',
+        'Requires ADMIN or MANAGER role. Returns 403 for USER. Useful to verify role-based access control.',
       security: secured,
       responses: {
         '200': {
@@ -747,6 +764,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Categories'],
       summary: 'List categories',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: categoriesListParams,
       responses: {
@@ -766,6 +784,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Categories'],
       summary: 'Get category by ID',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       responses: {
@@ -849,6 +868,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Suppliers'],
       summary: 'List suppliers',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: suppliersListParams,
       responses: {
@@ -868,6 +888,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Suppliers'],
       summary: 'Get supplier by ID',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       responses: {
@@ -951,6 +972,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Products'],
       summary: 'List products',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: productsListParams,
       responses: {
@@ -993,6 +1015,7 @@ export const swaggerPaths = {
     get: {
       tags: ['Products'],
       summary: 'Get product by ID',
+      description: 'Requires ADMIN, MANAGER or USER role.',
       security: secured,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       responses: {
