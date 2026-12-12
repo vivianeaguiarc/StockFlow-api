@@ -68,6 +68,19 @@ export class PrismaStockMovementsRepository implements StockMovementsRepository 
     return prisma.stockMovement.count({ where })
   }
 
+  findPage(
+    where: Prisma.StockMovementWhereInput,
+    skip: number,
+    take: number,
+    orderBy: Prisma.StockMovementOrderByWithRelationInput,
+  ) {
+    return prisma.stockMovement.findMany({ where, skip, take, orderBy })
+  }
+
+  findByIdInCompany(companyId: string, movementId: string) {
+    return prisma.stockMovement.findFirst({ where: { id: movementId, companyId } })
+  }
+
   productExistsInCompany(companyId: string, productId: string) {
     return prisma.product
       .findFirst({

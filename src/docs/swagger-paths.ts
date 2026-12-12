@@ -1092,9 +1092,10 @@ export const swaggerPaths = {
   '/api/v1/inventory/movements': {
     post: {
       tags: ['Inventory'],
+      deprecated: true,
       summary: 'Create inventory movement',
       description:
-        'Registers IN, OUT or ADJUSTMENT. ADJUSTMENT uses quantity as the final stock value. Requires ADMIN or MANAGER role.',
+        'Registers IN, OUT or ADJUSTMENT. ADJUSTMENT uses quantity as the final stock value. Requires ADMIN or MANAGER role. Deprecated: prefer POST/GET /api/v1/products/{productId}/stock-movements. Same business rules (shared service).',
       security: secured,
       requestBody: {
         required: true,
@@ -1118,8 +1119,10 @@ export const swaggerPaths = {
     },
     get: {
       tags: ['Inventory'],
+      deprecated: true,
       summary: 'List inventory movements',
-      description: 'Requires ADMIN or MANAGER role.',
+      description:
+        'Requires ADMIN or MANAGER role. Deprecated: prefer POST/GET /api/v1/products/{productId}/stock-movements. Same business rules (shared service).',
       security: secured,
       parameters: paginationParams,
       responses: {
@@ -1138,8 +1141,9 @@ export const swaggerPaths = {
   '/api/v1/inventory/movements/{id}': {
     get: {
       tags: ['Inventory'],
+      deprecated: true,
       summary: 'Get inventory movement by ID',
-      description: 'Requires ADMIN or MANAGER role.',
+      description: 'Requires ADMIN or MANAGER role. Deprecated: kept for existing clients.',
       security: secured,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       responses: {

@@ -102,7 +102,11 @@ const swaggerDefinition = {
       name: 'Stock Movements',
       description: 'Stock movement history with pagination, filters and traceability.',
     },
-    { name: 'Inventory', description: 'Legacy stock movement endpoints (IN, OUT, ADJUSTMENT).' },
+    {
+      name: 'Inventory',
+      description:
+        'Deprecated stock movement endpoints (IN, OUT, ADJUSTMENT). Use Products → stock-movements.',
+    },
     { name: 'Dashboard', description: 'Company metrics and operational insights (Redis-cached).' },
   ],
   paths: swaggerPaths,
