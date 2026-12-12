@@ -300,4 +300,23 @@ describe('Inventory Movements E2E', () => {
       .set(authHeader(admin.accessToken))
       .expect(404)
   })
+
+  it('rejects ADJUSTMENT without reason on the inventory endpoint', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const productId = await createProductWithStock(admin.accessToken, uniqueSuffix(), 10)
+
+    const response = await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .send({ productId, type: 'ADJUSTMENT', quantity: 3 })
+      .expect(422)
+    expect(response.body.message).toBe('Reason is required for ADJUSTMENT movements')
+
+    await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .send({ productId, type: 'ADJUSTMENT', quantity: 3, reason: 'Physical count' })
+      .expect(201)
+  })
 })
