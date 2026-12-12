@@ -2,6 +2,7 @@ import { createClient, type RedisClientType } from 'redis'
 
 import { env } from '../../config/env.js'
 import { logInfo, logWarn } from '../logger/logger.js'
+import { redactUrlCredentials } from '../utils/redact-url.js'
 
 export type RedisClient = RedisClientType
 
@@ -39,7 +40,7 @@ export async function getRedisClient(): Promise<RedisClient | null> {
     })
 
     await client.connect()
-    logInfo({ url: env.REDIS_URL }, 'Redis connected')
+    logInfo({ url: redactUrlCredentials(env.REDIS_URL) }, 'Redis connected')
 
     return client
   } catch (error) {

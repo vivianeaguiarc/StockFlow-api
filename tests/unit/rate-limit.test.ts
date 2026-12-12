@@ -11,6 +11,24 @@ import {
 } from '../../src/shared/security/rate-limit.js'
 
 describe('rate limit helpers', () => {
+  it('rate limits the public diagnostic endpoint /health/details', () => {
+    for (const url of [
+      '/api/v1/health/details',
+      '/api/health/details',
+      '/api/v1/health/details?x=1',
+    ]) {
+      expect(
+        shouldSkipGlobalRateLimit({ path: url.split('?')[0], originalUrl: url } as Request),
+      ).toBe(false)
+    }
+  })
+
+  it('keeps platform probes exempt from the global limit', () => {
+    for (const url of ['/api/v1/health', '/api/v1/health/live', '/api/v1/health/ready']) {
+      expect(shouldSkipGlobalRateLimit({ path: url, originalUrl: url } as Request)).toBe(true)
+    }
+  })
+
   it('disables rate limiting in test environment by default', () => {
     expect(isRateLimitEnabled()).toBe(false)
   })

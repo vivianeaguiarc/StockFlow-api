@@ -274,7 +274,8 @@ Hardening alinhado a boas práticas OWASP e LGPD:
 
 - Resposta `429`: `{ "status": "error", "message": "Too many requests", "requestId": "..." }`.
 - Store Redis (`rate-limit-redis`) quando `CACHE_ENABLED` e Redis estão disponíveis; fallback em memória.
-- Swagger e health checks isentos do limite global.
+- Swagger e health checks de plataforma (`/health`, `/health/live`, `/health/ready`) isentos do limite global. `/health/details` consulta PostgreSQL e Redis a cada chamada e por isso **fica sob o limite global**.
+- Logs nunca exibem a senha de URLs de conexão (`REDIS_URL` aparece como `redis://user:***@host:porta`).
 - Desabilitado em `NODE_ENV=test`.
 
 Variáveis: `RATE_LIMIT_*`, `CORS_ORIGINS`, `JWT_SECRET`, `JWT_EXPIRES_IN` — ver `.env.example`.

@@ -18,7 +18,15 @@ export function isRateLimitEnabled(): boolean {
   return env.NODE_ENV !== 'test'
 }
 
+// Diagnóstico público que consulta PostgreSQL e Redis a cada chamada:
+// fica sob o limite global, ao contrário das probes leves de plataforma.
+const RATE_LIMITED_HEALTH_PATHS = ['/api/v1/health/details', '/api/health/details']
+
 export function shouldSkipGlobalRateLimit(req: Request): boolean {
+  if (RATE_LIMITED_HEALTH_PATHS.some((path) => req.originalUrl.startsWith(path))) {
+    return false
+  }
+
   const publicPathsWithoutRateLimit = [
     '/api/docs',
     '/api/v1/docs',
