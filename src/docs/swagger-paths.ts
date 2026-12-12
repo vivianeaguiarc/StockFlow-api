@@ -962,7 +962,8 @@ export const swaggerPaths = {
     patch: {
       tags: ['Products'],
       summary: 'Update product',
-      description: 'Requires ADMIN or MANAGER role.',
+      description:
+        'Requires ADMIN or MANAGER role. `quantity` is rejected with 422: stock only changes through POST /products/{id}/stock-movements.',
       security: secured,
       parameters: [{ $ref: '#/components/parameters/IdPath' }],
       requestBody: {

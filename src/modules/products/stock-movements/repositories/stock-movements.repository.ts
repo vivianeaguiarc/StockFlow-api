@@ -23,10 +23,15 @@ export type CreateStockMovementRecord = {
 }
 
 export interface StockMovementsRepository {
-  findProductForMovement(
+  /**
+   * Busca o produto e trava a linha (SELECT ... FOR UPDATE) até o fim da transação.
+   * Movimentações concorrentes do mesmo produto esperam a anterior terminar e leem o
+   * saldo já atualizado, evitando atualizações perdidas. Exige uma transação.
+   */
+  lockProductForMovement(
     companyId: string,
     productId: string,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ): Promise<{ id: string; quantity: number } | null>
   createMovement(
     data: CreateStockMovementRecord,

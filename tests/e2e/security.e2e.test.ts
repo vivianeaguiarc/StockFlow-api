@@ -56,4 +56,19 @@ describe('Security hardening (e2e)', () => {
     expect(response.body).not.toHaveProperty('password')
     expect(response.body.requestId).toBeDefined()
   })
+
+  it('rejects malformed JSON with 400 instead of 500', async () => {
+    const response = await request(app)
+      .post(apiPath('/auth/login'))
+      .set('Content-Type', 'application/json')
+      .send('{"email": "a@example.com", ')
+      .expect(400)
+
+    expect(response.body).toMatchObject({
+      success: false,
+      message: 'Malformed JSON body',
+      error: { code: 'VALIDATION_ERROR' },
+    })
+    expect(response.body).not.toHaveProperty('stack')
+  })
 })

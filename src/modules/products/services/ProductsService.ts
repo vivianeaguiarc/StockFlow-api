@@ -204,7 +204,6 @@ export class ProductsService {
         ...(data.sku !== undefined && { sku: data.sku }),
         ...(data.barcode !== undefined && { barcode: data.barcode }),
         ...(data.price !== undefined && { price: data.price }),
-        ...(data.quantity !== undefined && { quantity: data.quantity }),
         ...(data.minimumStock !== undefined && { minimumStock: data.minimumStock }),
         ...(data.active !== undefined && { active: data.active }),
       })

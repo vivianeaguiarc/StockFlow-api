@@ -1,9 +1,11 @@
 import { z } from 'zod'
 
+import { MAX_STOCK_QUANTITY } from '../utils/calculate-stock-quantities.js'
+
 export const createStockMovementSchema = z
   .object({
     type: z.enum(['IN', 'OUT', 'ADJUSTMENT']),
-    quantity: z.coerce.number().int(),
+    quantity: z.coerce.number().int().max(MAX_STOCK_QUANTITY),
     reason: z.string().trim().optional(),
   })
   .superRefine((data, ctx) => {

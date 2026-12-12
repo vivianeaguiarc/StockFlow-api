@@ -42,20 +42,29 @@ export class PrismaRefreshTokensRepository implements RefreshTokensRepository {
     newTokenHash: string,
     expiresAt: Date,
     revokedAt: Date,
-  ): Promise<void> {
-    await prisma.$transaction([
-      prisma.refreshToken.update({
-        where: { id: storedTokenId },
+  ): Promise<boolean> {
+    return prisma.$transaction(async (tx) => {
+      // O filtro revokedAt: null faz o banco decidir quem usou o token primeiro:
+      // uma requisição concorrente espera o lock da linha e então não encontra mais nada.
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: storedTokenId, revokedAt: null },
         data: { revokedAt },
-      }),
-      prisma.refreshToken.create({
+      })
+
+      if (count !== 1) {
+        return false
+      }
+
+      await tx.refreshToken.create({
         data: {
           userId,
           tokenHash: newTokenHash,
           expiresAt,
         },
-      }),
-    ])
+      })
+
+      return true
+    })
   }
 
   async revoke(storedTokenId: string, revokedAt: Date): Promise<void> {

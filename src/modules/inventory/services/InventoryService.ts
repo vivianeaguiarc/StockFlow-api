@@ -7,6 +7,7 @@ import type { PaginationQuery } from '../../../shared/dtos/pagination-query.dto.
 import { AppError } from '../../../shared/errors/AppError.js'
 import { buildOrderBy, executePaginatedQuery } from '../../../shared/utils/pagination.js'
 import { auditLogger } from '../../audit/services/AuditLoggerService.js'
+import { stockMovementsRepository } from '../../products/stock-movements/repositories/index.js'
 import { calculateStockQuantities } from '../../products/stock-movements/utils/calculate-stock-quantities.js'
 import type {
   CreateMovementDto,
@@ -22,13 +23,11 @@ export class InventoryService {
     auditContext?: AuditContext,
   ): Promise<MovementResponseDto> {
     const movement = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.findFirst({
-        where: {
-          id: data.productId,
-          companyId,
-          deletedAt: null,
-        },
-      })
+      const product = await stockMovementsRepository.lockProductForMovement(
+        companyId,
+        data.productId,
+        tx,
+      )
 
       if (!product) {
         throw new AppError('Product not found', 404)
@@ -42,10 +41,7 @@ export class InventoryService {
         previousQuantity,
       )
 
-      await tx.product.update({
-        where: { id: product.id },
-        data: { quantity: newQuantity },
-      })
+      await stockMovementsRepository.updateProductQuantity(product.id, newQuantity, tx)
 
       const createdMovement = await tx.stockMovement.create({
         data: {
