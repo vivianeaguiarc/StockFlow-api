@@ -16,7 +16,8 @@ import type {
 } from '../dtos/create-movement.dto.js'
 
 /**
- * Endpoints legados /inventory/movements (marcados como deprecated no Swagger).
+ * Endpoints /inventory/movements. POST e GET da lista estão deprecated;
+ * GET /:id continua suportado (ainda sem rota equivalente).
  * Não tem lógica de escrita própria: delega ao StockMovementsService, que é o
  * único caminho que altera estoque. Só mantém o formato de resposta.
  */

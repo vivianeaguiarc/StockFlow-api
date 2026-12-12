@@ -354,17 +354,33 @@ describe('Inventory Movements E2E', () => {
     })
   })
 
-  it('announces the deprecation in the response headers (RFC 9745)', async () => {
+  it('announces the deprecation only on routes that have a replacement (RFC 9745)', async () => {
     const admin = await registerCompanyAndAdmin()
     companyIds.push(admin.companyId)
+    const productId = await createProductWithStock(admin.accessToken, uniqueSuffix(), 10)
 
-    const response = await request(app)
+    const created = await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .send({ productId, type: 'IN', quantity: 1 })
+      .expect(201)
+    expect(created.headers['deprecation']).toBe('@1797033600')
+    expect(created.headers['link']).toBe('</api/docs>; rel="deprecation"; type="text/html"')
+
+    const list = await request(app)
       .get('/api/v1/inventory/movements')
       .set(authHeader(admin.accessToken))
       .expect(200)
+    expect(list.headers['deprecation']).toBe('@1797033600')
+    expect(list.headers['link']).toBe('</api/docs>; rel="deprecation"; type="text/html"')
 
-    expect(response.headers['deprecation']).toBe('@1797033600')
-    expect(response.headers['link']).toBe('</api/docs>; rel="deprecation"; type="text/html"')
+    // GET by id has no replacement route yet, so it is not deprecated.
+    const byId = await request(app)
+      .get(`/api/v1/inventory/movements/${created.body.data.id as string}`)
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+    expect(byId.headers['deprecation']).toBeUndefined()
+    expect(byId.headers['link']).toBeUndefined()
 
     const products = await request(app)
       .get('/api/v1/products')
