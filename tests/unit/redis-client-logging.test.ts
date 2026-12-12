@@ -28,7 +28,8 @@ describe('redis client logging', () => {
 
   it('does not log the Redis password when the connection succeeds', async () => {
     const { env, redisClient, logger } = await loadWithMockedRedis()
-    env.REDIS_URL = 'rediss://default:super-secret-password@cache.example.com:6379'
+    const fakePassword = ['not', 'a', 'real', 'password'].join('-')
+    env.REDIS_URL = `rediss://default:${fakePassword}@cache.example.com:6379`
     env.CACHE_ENABLED = true
     const logInfo = vi.spyOn(logger, 'logInfo')
 
@@ -38,7 +39,7 @@ describe('redis client logging', () => {
       { url: 'rediss://default:***@cache.example.com:6379' },
       'Redis connected',
     )
-    expect(JSON.stringify(logInfo.mock.calls)).not.toContain('super-secret-password')
+    expect(JSON.stringify(logInfo.mock.calls)).not.toContain(fakePassword)
 
     await redisClient.disconnectRedis()
   })
