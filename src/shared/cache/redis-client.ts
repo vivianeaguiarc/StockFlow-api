@@ -9,6 +9,26 @@ export type RedisClient = RedisClientType
 let client: RedisClient | null = null
 let connectionAttempted = false
 
+const MAX_RECONNECT_DELAY_MS = 3000
+
+/**
+ * Sem reconnectStrategy, o node-redis tenta reconectar para sempre e o
+ * `connect()` inicial nunca termina quando o Redis não existe, travando a
+ * primeira requisição (rate limit/cache). Aqui:
+ * - antes da primeira conexão bem-sucedida, desiste na primeira falha, para o
+ *   `connect()` rejeitar e a API seguir sem Redis (fallback já existente);
+ * - depois de conectado, reconecta com backoff para sobreviver a quedas.
+ */
+export function createReconnectStrategy(hasConnected: () => boolean) {
+  return (retries: number, cause: Error): number | Error => {
+    if (!hasConnected()) {
+      return cause
+    }
+
+    return Math.min((retries + 1) * 100, MAX_RECONNECT_DELAY_MS)
+  }
+}
+
 export function isCacheEnabled(): boolean {
   if (env.CACHE_ENABLED !== undefined) {
     return env.CACHE_ENABLED
@@ -33,7 +53,16 @@ export async function getRedisClient(): Promise<RedisClient | null> {
   connectionAttempted = true
 
   try {
-    client = createClient({ url: env.REDIS_URL })
+    let hasConnected = false
+
+    client = createClient({
+      url: env.REDIS_URL,
+      socket: { reconnectStrategy: createReconnectStrategy(() => hasConnected) },
+    })
+
+    client.on('ready', () => {
+      hasConnected = true
+    })
 
     client.on('error', (error) => {
       logWarn({ err: error }, 'Redis client error')

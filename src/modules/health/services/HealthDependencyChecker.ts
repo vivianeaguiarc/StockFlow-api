@@ -24,20 +24,35 @@ export class HealthDependencyChecker {
     try {
       const existingClient = await getRedisClient()
 
-      if (existingClient?.isOpen) {
+      if (existingClient?.isReady) {
         const response = await existingClient.ping()
         return response === 'PONG' ? 'up' : 'down'
       }
 
-      const client = createClient({ url: env.REDIS_URL })
-
-      await client.connect()
-      const response = await client.ping()
-      await client.quit()
-
-      return response === 'PONG' ? 'up' : 'down'
+      return await this.pingWithOneShotClient()
     } catch {
       return 'down'
+    }
+  }
+
+  // Cliente avulso para a checagem: sem reconexão, para que uma falha
+  // rejeite o connect() em vez de deixar um cliente reconectando para sempre.
+  private async pingWithOneShotClient(): Promise<ServiceStatus> {
+    const client = createClient({
+      url: env.REDIS_URL,
+      socket: { reconnectStrategy: false },
+    })
+
+    client.on('error', () => undefined)
+
+    try {
+      await client.connect()
+      const response = await client.ping()
+      return response === 'PONG' ? 'up' : 'down'
+    } finally {
+      if (client.isOpen) {
+        client.destroy()
+      }
     }
   }
 
