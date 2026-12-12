@@ -96,4 +96,52 @@ describe('Audit Logs E2E', () => {
       true,
     )
   })
+
+  it('gets a log by id and hides it from another company', async () => {
+    const companyA = await registerCompanyAndAdmin(`audit-get-a-${uniqueSuffix()}`)
+    const companyB = await registerCompanyAndAdmin(`audit-get-b-${uniqueSuffix()}`)
+    companyIds.push(companyA.companyId, companyB.companyId)
+
+    const category = await request(app)
+      .post('/api/v1/categories')
+      .set(authHeader(companyA.accessToken))
+      .send({ name: `Audit Get ${uniqueSuffix()}` })
+      .expect(201)
+    const categoryId = category.body.data.id as string
+
+    const list = await request(app)
+      .get(`/api/v1/audit/logs?entity=Category`)
+      .set(authHeader(companyA.accessToken))
+      .expect(200)
+    const log = (list.body.data as Array<{ id: string; entityId: string }>).find(
+      (item) => item.entityId === categoryId,
+    )
+    expect(log).toBeDefined()
+
+    const found = await request(app)
+      .get(`/api/v1/audit/logs/${log!.id}`)
+      .set(authHeader(companyA.accessToken))
+      .expect(200)
+    expect(found.body.data).toMatchObject({
+      id: log!.id,
+      companyId: companyA.companyId,
+      entity: 'Category',
+      entityId: categoryId,
+    })
+
+    await request(app)
+      .get(`/api/v1/audit/logs/${log!.id}`)
+      .set(authHeader(companyB.accessToken))
+      .expect(404)
+  })
+
+  it('returns 404 for an unknown audit log id', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    await request(app)
+      .get('/api/v1/audit/logs/00000000-0000-0000-0000-000000000000')
+      .set(authHeader(admin.accessToken))
+      .expect(404)
+  })
 })
