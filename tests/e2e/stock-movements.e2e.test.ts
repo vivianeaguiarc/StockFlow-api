@@ -415,4 +415,62 @@ describe('Stock Movements History E2E', () => {
 
     expect(response.body.data.length).toBeGreaterThanOrEqual(2)
   })
+
+  it('rejects quantities above the database integer limit with 422 instead of 500', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    const productId = await createProduct(admin.accessToken, uniqueSuffix(), 10)
+
+    await request(app)
+      .post(`/api/v1/products/${productId}/stock-movements`)
+      .set(authHeader(admin.accessToken))
+      .send({ type: 'IN', quantity: 3_000_000_000 })
+      .expect(422)
+
+    await request(app)
+      .post('/api/v1/inventory/movements')
+      .set(authHeader(admin.accessToken))
+      .send({ productId, type: 'IN', quantity: 3_000_000_000 })
+      .expect(422)
+
+    await request(app)
+      .post('/api/v1/products')
+      .set(authHeader(admin.accessToken))
+      .send({ name: 'Too big', sku: `big-${uniqueSuffix()}`, price: 1, quantity: 3_000_000_000 })
+      .expect(422)
+
+    // price e DECIMAL(10,2): o maior valor aceito pelo banco e 99_999_999.99
+    await request(app)
+      .post('/api/v1/products')
+      .set(authHeader(admin.accessToken))
+      .send({ name: 'Too expensive', sku: `price-${uniqueSuffix()}`, price: 100_000_000 })
+      .expect(422)
+
+    await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set(authHeader(admin.accessToken))
+      .send({ price: 100_000_000 })
+      .expect(422)
+  })
+
+  it('rejects an IN movement whose result would overflow the stored quantity with 409', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+
+    const productId = await createProduct(admin.accessToken, uniqueSuffix(), 2_147_483_647)
+
+    await request(app)
+      .post(`/api/v1/products/${productId}/stock-movements`)
+      .set(authHeader(admin.accessToken))
+      .send({ type: 'IN', quantity: 1 })
+      .expect(409)
+
+    const product = await request(app)
+      .get(`/api/v1/products/${productId}`)
+      .set(authHeader(admin.accessToken))
+      .expect(200)
+
+    expect(product.body.data.quantity).toBe(2_147_483_647)
+  })
 })

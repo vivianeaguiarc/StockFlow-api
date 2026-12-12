@@ -1,13 +1,20 @@
 import { z } from 'zod'
 
-const nonNegativeInt = z.coerce.number().int().nonnegative()
+import { MAX_STOCK_QUANTITY } from '../stock-movements/utils/calculate-stock-quantities.js'
+import { MAX_PRICE } from './create-product.dto.js'
+
+const nonNegativeInt = z.coerce.number().int().nonnegative().max(MAX_STOCK_QUANTITY)
 
 export const updateProductSchema = z
   .object({
     name: z.string().trim().min(1, 'Product name is required').optional(),
     description: z.string().trim().optional(),
     sku: z.string().trim().min(1, 'SKU is required').optional(),
-    price: z.coerce.number().positive('Price must be greater than 0').optional(),
+    price: z.coerce
+      .number()
+      .positive('Price must be greater than 0')
+      .max(MAX_PRICE, 'Price must be at most 99999999.99')
+      .optional(),
     // O saldo só muda por movimentação, para que o histórico sempre explique o estoque.
     // Rejeitado explicitamente (em vez de ignorado) para o cliente saber que não foi aplicado.
     quantity: z

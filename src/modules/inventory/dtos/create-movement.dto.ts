@@ -1,12 +1,13 @@
 import { z } from 'zod'
 
 import type { PaginatedResponse } from '../../../shared/types/paginated-response.js'
+import { MAX_STOCK_QUANTITY } from '../../products/stock-movements/utils/calculate-stock-quantities.js'
 
 export const createMovementSchema = z
   .object({
     productId: z.string().trim().min(1, 'Product is required'),
     type: z.enum(['IN', 'OUT', 'ADJUSTMENT']),
-    quantity: z.coerce.number().int(),
+    quantity: z.coerce.number().int().max(MAX_STOCK_QUANTITY),
     reason: z.string().trim().optional(),
   })
   .superRefine((data, ctx) => {

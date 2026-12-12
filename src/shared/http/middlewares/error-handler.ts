@@ -45,6 +45,17 @@ export function errorHandler(
     return
   }
 
+  // express.json() sinaliza corpo JSON invalido com type 'entity.parse.failed'.
+  // E erro do cliente, nao do servidor: responde 400 em vez de cair no 500.
+  if ('type' in error && error.type === 'entity.parse.failed') {
+    res.status(400).json(
+      buildErrorResponseBody(req, 'Malformed JSON body', {
+        statusCode: 400,
+      }),
+    )
+    return
+  }
+
   if (error.message === 'Not allowed by CORS') {
     res.status(403).json(
       buildErrorResponseBody(req, 'Origin not allowed', {
