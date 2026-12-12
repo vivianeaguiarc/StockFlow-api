@@ -8,7 +8,7 @@ export function createRefreshTokensRepositoryMock(
   return {
     create: vi.fn().mockResolvedValue(undefined),
     findActiveWithUser: vi.fn(),
-    rotate: vi.fn().mockResolvedValue(undefined),
+    rotate: vi.fn().mockResolvedValue(true),
     revoke: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }

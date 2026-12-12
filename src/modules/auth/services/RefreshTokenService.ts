@@ -33,13 +33,17 @@ export class RefreshTokenService {
     const expiresAt = this.getExpirationDate()
     const revokedAt = new Date()
 
-    await this.repository.rotate(
+    const rotated = await this.repository.rotate(
       storedToken.id,
       storedToken.userId,
       newTokenHash,
       expiresAt,
       revokedAt,
     )
+
+    if (!rotated) {
+      throw new AppError(INVALID_REFRESH_TOKEN_MESSAGE, 401)
+    }
 
     return {
       token: newToken,

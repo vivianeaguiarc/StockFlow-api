@@ -135,6 +135,26 @@ describe('Refresh token flow', () => {
         statusCode: 401,
       } satisfies Partial<AppError>)
     })
+
+    it('returns 401 when a concurrent request already rotated the token', async () => {
+      vi.mocked(refreshTokensRepository.findActiveWithUser).mockResolvedValue({
+        id: 'token-1',
+        userId: 'user-1',
+        user: {
+          deletedAt: null,
+          status: 'ACTIVE',
+          company: { deletedAt: null, active: true },
+        },
+      } as never)
+      vi.mocked(refreshTokensRepository.rotate).mockResolvedValueOnce(false)
+
+      const service = new RefreshTokenService(refreshTokensRepository)
+
+      await expect(service.rotate('raced-token')).rejects.toMatchObject({
+        message: 'Unauthorized',
+        statusCode: 401,
+      } satisfies Partial<AppError>)
+    })
   })
 
   describe('RefreshTokenService.issue', () => {

@@ -152,6 +152,20 @@ describe('POST /api/auth/refresh', () => {
       .send({ refreshToken: 'invalid-token' })
       .expect(401)
   })
+
+  it('accepts a refresh token only once even when used concurrently', async () => {
+    const session = await registerAndLogin(createUniqueId())
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app).post('/api/v1/auth/refresh').send({ refreshToken: session.refreshToken }),
+      ),
+    )
+    const statuses = responses.map((response) => response.status)
+
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1)
+    expect(statuses.filter((status) => status === 401)).toHaveLength(4)
+  })
 })
 
 describe('GET /api/v1/auth/me', () => {
