@@ -86,7 +86,7 @@ Para testar o fluxo completo sem restrições, registre uma empresa nova em `POS
 | **Categories** | CRUD de categorias de produtos                                                                             |
 | **Suppliers**  | CRUD de fornecedores                                                                                       |
 | **Products**   | CRUD de produtos com SKU, preços e estoque                                                                 |
-| **Inventory**  | Movimentações ENTRY, EXIT e ADJUSTMENT com transação                                                       |
+| **Inventory**  | Movimentações IN, OUT e ADJUSTMENT com transação e trava de linha                                          |
 | **Audit**      | Trilha de auditoria imutável (somente ADMIN)                                                               |
 | **Health**     | Health check da aplicação (live, ready, details)                                                           |
 | **Swagger**    | Documentação interativa — [produção](https://stockflow-api-l4x4.onrender.com/api/docs) · local `/api/docs` |
@@ -219,7 +219,7 @@ HTTP Request
   → Response / Error Handler
 ```
 
-**Repositories implementados (auth, users, audit):** `UsersRepository`, `RefreshTokensRepository`, `AuditLogsRepository`. Demais módulos (products, inventory, etc.) continuam com Prisma nos services até migração futura.
+**Repositories implementados:** `UsersRepository`, `RefreshTokensRepository`, `AuditLogsRepository`, `CompaniesRepository`, `ProductsRepository` e `StockMovementsRepository`. Categories, suppliers e dashboard ainda usam Prisma nos services (migração incremental).
 
 ---
 
@@ -233,18 +233,19 @@ HTTP Request
 
 ### RBAC
 
-| Papel       | Permissões resumidas                                            |
-| ----------- | --------------------------------------------------------------- |
-| **ADMIN**   | Acesso total, incluindo auditoria e gestão de usuários          |
-| **MANAGER** | CRUD operacional (sem deletar usuários/categorias/fornecedores) |
-| **USER**    | Consultas e movimentação de estoque (sem listar histórico)      |
+| Papel       | Permissões resumidas                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **ADMIN**   | Acesso total, incluindo auditoria e gestão de usuários                                                                                                       |
+| **MANAGER** | Cria e edita produtos, categorias e fornecedores (exclui só produtos) e movimenta estoque. Em usuários, só consulta por id e edita. Em empresas, só consulta |
+| **USER**    | Somente leitura: produtos, categorias, fornecedores e histórico de movimentações (não movimenta estoque)                                                     |
 
 ### Estoque (Inventory)
 
-- **ENTRY** — aumenta o estoque.
-- **EXIT** — reduz o estoque (bloqueia se insuficiente).
-- **ADJUSTMENT** — define quantidade final (campo `quantity` = valor final).
-- Movimentação e atualização do produto ocorrem na **mesma transação Prisma**.
+- **IN** — aumenta o estoque.
+- **OUT** — reduz o estoque (bloqueia se insuficiente).
+- **ADJUSTMENT** — define a quantidade final (`quantity` = valor final); `reason` é obrigatório.
+- Movimentação, atualização do produto e auditoria ocorrem na **mesma transação**, com a linha do produto travada (`SELECT … FOR UPDATE`) para que movimentações simultâneas não se sobrescrevam. O banco também impede estoque negativo (`CHECK`).
+- Existe um único caminho de escrita (`StockMovementsService`); o `PATCH` de produto recusa `quantity` com 422.
 
 ### Segurança
 
@@ -260,7 +261,7 @@ Hardening alinhado a boas práticas OWASP e LGPD:
 | **Brute force**        | Login limitado por **IP + email**; mensagem genérica para credenciais inválidas                             |
 | **JWT**                | `HS256` obrigatório, `JWT_SECRET` mínimo de 32 chars em produção, access token curto (`JWT_EXPIRES_IN`)     |
 | **Refresh token**      | Armazenado apenas como hash; rotação no refresh; revogação no logout                                        |
-| **Erros**              | Resposta padronizada `{ status, message, requestId }` — sem stack trace em produção                         |
+| **Erros**              | Resposta padronizada `{ success, message, error: { code, details }, requestId }` — sem stack trace          |
 | **LGPD / Soft delete** | Dados sensíveis nunca em logs/respostas; exclusão lógica via `deletedAt`                                    |
 
 #### Rate limiting
@@ -272,7 +273,7 @@ Hardening alinhado a boas práticas OWASP e LGPD:
 | Refresh  | 10 tentativas/IP | 15 minutos | IP         |
 | Register | 10 tentativas/IP | 1 hora     | IP         |
 
-- Resposta `429`: `{ "status": "error", "message": "Too many requests", "requestId": "..." }`.
+- Resposta `429` no envelope de erro padrão, com `error.code = "TOO_MANY_REQUESTS"`.
 - Store Redis (`rate-limit-redis`) quando `CACHE_ENABLED` e Redis estão disponíveis; fallback em memória.
 - Swagger e health checks de plataforma (`/health`, `/health/live`, `/health/ready`) isentos do limite global. `/health/details` consulta PostgreSQL e Redis a cada chamada e por isso **fica sob o limite global**.
 - Logs nunca exibem a senha de URLs de conexão (`REDIS_URL` aparece como `redis://user:***@host:porta`).
@@ -769,8 +770,10 @@ Estrutura:
 
 ```
 tests/
-├── e2e/           # Testes HTTP (auth, companies, users, etc.)
-├── helpers/       # Factory de empresa, login, cleanup
+├── e2e/           # Testes HTTP contra PostgreSQL real (auth, companies, users, etc.)
+├── unit/          # Services e utilitários com repositories mockados
+├── integration/   # Seed contra o banco
+├── helpers/       # Factory de empresa, login, cleanup, mocks
 └── setup.ts       # dotenv + disconnect Prisma
 ```
 
@@ -786,7 +789,7 @@ Documentação interativa **OpenAPI 3.0**:
 | **Local**             | `http://localhost:3333/api/docs`                                                                     | `http://localhost:3333/api/docs/openapi.json`                                                                                  |
 | **Docker**            | `http://localhost:3333/api/docs` (mesma porta do container `api`)                                    | `http://localhost:3333/api/docs/openapi.json`                                                                                  |
 
-Rotas versionadas em `/api/v1`. Tags principais: **Auth**, **Users**, **Health**, **Audit**.
+Rotas versionadas em `/api/v1`. Tags principais: **Auth**, **Users**, **Companies**, **Products**, **Stock Movements**, **Dashboard**, **Audit** e **Health**.
 
 **Como autenticar no Swagger:**
 
@@ -878,26 +881,38 @@ Referência completa: [`.env.example`](.env.example)
 
 ### Autenticadas
 
-| Método | Rota                                   | RBAC                                       | Descrição                          |
-| ------ | -------------------------------------- | ------------------------------------------ | ---------------------------------- |
-| GET    | `/api/v1/me`                           | Todos                                      | Usuário autenticado (legado)       |
-| GET    | `/api/v1/auth/me`                      | Todos                                      | Perfil do usuário autenticado      |
-| GET    | `/api/v1/companies/me`                 | Todos                                      | Perfil da empresa                  |
-| PATCH  | `/api/v1/companies/me`                 | ADMIN                                      | Atualizar empresa                  |
-| CRUD   | `/api/v1/users`                        | ADMIN (list/delete); ADMIN/MANAGER (patch) | Gestão de usuários                 |
-| CRUD   | `/api/v1/categories`                   | ADMIN / MANAGER / USER\*                   | Categorias                         |
-| CRUD   | `/api/v1/suppliers`                    | ADMIN / MANAGER / USER\*                   | Fornecedores                       |
-| CRUD   | `/api/v1/products`                     | ADMIN / MANAGER / USER\*                   | Produtos                           |
-| POST   | `/api/v1/products/:id/stock-movements` | ADMIN / MANAGER                            | Movimentar estoque                 |
-| GET    | `/api/v1/products/:id/stock-movements` | ADMIN / MANAGER / USER                     | Histórico de um produto            |
-| GET    | `/api/v1/stock-movements`              | ADMIN / MANAGER / USER                     | Histórico da empresa (filtros)     |
-| POST   | `/api/v1/inventory/movements`          | ADMIN / MANAGER                            | Deprecated: use a rota de produtos |
-| GET    | `/api/v1/inventory/movements`          | ADMIN / MANAGER                            | Deprecated: use `/stock-movements` |
-| GET    | `/api/v1/inventory/movements/:id`      | ADMIN / MANAGER                            | Detalhe de uma movimentação        |
-| GET    | `/api/v1/dashboard/summary`            | ADMIN / MANAGER                            | Métricas do dashboard              |
-| GET    | `/api/v1/audit/logs`                   | ADMIN                                      | Logs de auditoria                  |
-
-\* USER: somente leitura (GET).
+| Método | Rota                                    | RBAC                                      | Descrição                          |
+| ------ | --------------------------------------- | ----------------------------------------- | ---------------------------------- |
+| GET    | `/api/v1/me`                            | Todos                                     | Usuário autenticado (legado)       |
+| GET    | `/api/v1/auth/me`                       | Todos                                     | Perfil do usuário autenticado      |
+| GET    | `/api/v1/companies/me`                  | Todos                                     | Perfil da empresa                  |
+| PATCH  | `/api/v1/companies/me`                  | ADMIN                                     | Atualizar empresa                  |
+| POST   | `/api/v1/companies`                     | ADMIN                                     | Criar empresa                      |
+| GET    | `/api/v1/companies`, `/companies/:id`   | ADMIN / MANAGER                           | Listar / detalhar empresas         |
+| PATCH  | `/api/v1/companies/:id`                 | ADMIN                                     | Atualizar empresa                  |
+| DELETE | `/api/v1/companies/:id`                 | ADMIN                                     | Excluir empresa (soft delete)      |
+| POST   | `/api/v1/users`                         | ADMIN                                     | Criar usuário                      |
+| GET    | `/api/v1/users`                         | ADMIN                                     | Listar usuários                    |
+| GET    | `/api/v1/users/:id`                     | ADMIN / MANAGER                           | Detalhar usuário                   |
+| PATCH  | `/api/v1/users/:id`                     | ADMIN / MANAGER                           | Atualizar usuário                  |
+| DELETE | `/api/v1/users/:id`                     | ADMIN                                     | Excluir usuário (soft delete)      |
+| CRUD   | `/api/v1/categories`                    | Leitura: todos · escrita: ADMIN / MANAGER | Categorias (DELETE: ADMIN)         |
+| CRUD   | `/api/v1/suppliers`                     | Leitura: todos · escrita: ADMIN / MANAGER | Fornecedores (DELETE: ADMIN)       |
+| CRUD   | `/api/v1/products`                      | Leitura: todos · escrita: ADMIN / MANAGER | Produtos                           |
+| GET    | `/api/v1/products/low-stock`            | ADMIN / MANAGER / USER                    | Produtos com estoque baixo         |
+| POST   | `/api/v1/products/:id/stock-movements`  | ADMIN / MANAGER                           | Movimentar estoque                 |
+| GET    | `/api/v1/products/:id/stock-movements`  | ADMIN / MANAGER / USER                    | Histórico de um produto            |
+| GET    | `/api/v1/stock-movements`               | ADMIN / MANAGER / USER                    | Histórico da empresa (filtros)     |
+| POST   | `/api/v1/inventory/movements`           | ADMIN / MANAGER                           | Deprecated: use a rota de produtos |
+| GET    | `/api/v1/inventory/movements`           | ADMIN / MANAGER                           | Deprecated: use `/stock-movements` |
+| GET    | `/api/v1/inventory/movements/:id`       | ADMIN / MANAGER                           | Detalhe de uma movimentação        |
+| GET    | `/api/v1/dashboard/summary`             | ADMIN / MANAGER                           | Métricas do dashboard              |
+| GET    | `/api/v1/dashboard/stock`               | ADMIN / MANAGER                           | Métricas de estoque                |
+| GET    | `/api/v1/dashboard/low-stock-products`  | ADMIN / MANAGER / USER                    | Produtos com estoque baixo         |
+| GET    | `/api/v1/dashboard/recent-movements`    | ADMIN / MANAGER                           | Movimentações recentes             |
+| GET    | `/api/v1/audit/logs`, `/audit/logs/:id` | ADMIN                                     | Logs de auditoria                  |
+| GET    | `/api/v1/admin-only`                    | ADMIN                                     | Verificação de RBAC                |
+| GET    | `/api/v1/management`                    | ADMIN / MANAGER                           | Verificação de RBAC                |
 
 ### Exemplo — Login
 
@@ -974,12 +989,14 @@ stockflow-api/
 
 ## Próximos passos
 
-- [ ] Refresh token e logout com invalidação
+- [x] Refresh token e logout com invalidação
 - [x] Rate limiting e proteções adicionais
-- [ ] Notificações de estoque mínimo
-- [ ] Relatórios e dashboards de inventário
+- [x] Dashboard de inventário (resumo, estoque baixo, movimentações recentes)
 - [x] Deploy em cloud (Render + Docker)
-- [ ] Observabilidade (logs estruturados, métricas)
+- [x] Logs estruturados (Pino) com `requestId`
+- [ ] Notificações de estoque mínimo
+- [ ] Métricas (Prometheus/OpenTelemetry)
+- [ ] Rota substituta para `GET /inventory/movements/:id` e remoção de `/inventory`
 
 ---
 
@@ -997,11 +1014,20 @@ Roadmap sugerido para evolução do produto:
 
 ## CI/CD
 
-A cada push ou pull request nas branches `main` e `develop`, o GitHub Actions executa:
+A cada push ou pull request nas branches `main` e `develop`, o GitHub Actions executa dois jobs:
+
+**Lint, test and build** (com PostgreSQL de serviço):
 
 ```
-pnpm install → lint → prisma generate → migrate deploy → test → build → test:coverage
+pnpm install → lint → prisma generate → migrate deploy → schema drift → test → build → test:coverage
 ```
+
+- **Schema drift:** `prisma migrate diff` falha se `schema.prisma` e as migrations divergirem.
+- **Coverage:** falha abaixo do piso definido em `vitest.config.ts`.
+
+**Docker build and smoke test:** builda a imagem de produção, sobe o container contra um PostgreSQL e espera `GET /api/v1/ready` responder com o banco `up` (migrations aplicadas pelo entrypoint).
+
+Além disso, o **GitGuardian** verifica segredos expostos em cada push.
 
 Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
