@@ -740,7 +740,7 @@ pnpm test:watch        # modo watch
 pnpm test:coverage     # com relatório de cobertura
 ```
 
-A cobertura mede todo o `src/` (exceto `server.ts` e arquivos `index.ts` que só reexportam). O CI falha se ficar abaixo do piso definido em `vitest.config.ts` (linhas 82%, branches 68%). O relatório HTML fica em `coverage/index.html`.
+A cobertura mede todo o `src/` (exceto `server.ts` e arquivos `index.ts` que só reexportam). O CI falha se ficar abaixo do piso definido em `vitest.config.ts` (linhas 85%, branches 71%). O relatório HTML fica em `coverage/index.html`.
 
 Os testes E2E usam Supertest importando `createApp()` diretamente — **não é necessário** subir o servidor manualmente. PostgreSQL deve estar rodando.
 

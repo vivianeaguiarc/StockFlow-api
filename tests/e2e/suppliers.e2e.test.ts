@@ -167,4 +167,63 @@ describe('Suppliers E2E', () => {
     expect(paginated.body.data).toHaveLength(1)
     expect(paginated.body.pagination.limit).toBe(1)
   })
+
+  it('returns 409 for a duplicate document or e-mail in the same company', async () => {
+    const admin = await registerCompanyAndAdmin()
+    companyIds.push(admin.companyId)
+    const suffix = uniqueSuffix()
+    const base = {
+      corporateName: `Dup Corp ${suffix}`,
+      tradeName: `Dup ${suffix}`,
+      document: `dup-doc-${suffix}`,
+      email: `dup-${suffix}@test.com`,
+    }
+
+    await request(app)
+      .post('/api/v1/suppliers')
+      .set(authHeader(admin.accessToken))
+      .send(base)
+      .expect(201)
+
+    const sameDocument = await request(app)
+      .post('/api/v1/suppliers')
+      .set(authHeader(admin.accessToken))
+      .send({ ...base, email: `other-${suffix}@test.com` })
+      .expect(409)
+    expect(sameDocument.body.message).toBe('Supplier document already exists for this company')
+
+    const sameEmail = await request(app)
+      .post('/api/v1/suppliers')
+      .set(authHeader(admin.accessToken))
+      .send({ ...base, document: `other-doc-${suffix}`, email: base.email.toUpperCase() })
+      .expect(409)
+    expect(sameEmail.body.message).toBe('Supplier email already exists for this company')
+
+    const second = await request(app)
+      .post('/api/v1/suppliers')
+      .set(authHeader(admin.accessToken))
+      .send({ ...base, document: `second-doc-${suffix}`, email: `second-${suffix}@test.com` })
+      .expect(201)
+
+    await request(app)
+      .patch(`/api/v1/suppliers/${second.body.data.id as string}`)
+      .set(authHeader(admin.accessToken))
+      .send({ document: base.document })
+      .expect(409)
+  })
+
+  it('allows the same supplier document in different companies', async () => {
+    const companyA = await registerCompanyAndAdmin(`sup-a-${uniqueSuffix()}`)
+    const companyB = await registerCompanyAndAdmin(`sup-b-${uniqueSuffix()}`)
+    companyIds.push(companyA.companyId, companyB.companyId)
+    const document = `shared-doc-${uniqueSuffix()}`
+
+    for (const company of [companyA, companyB]) {
+      await request(app)
+        .post('/api/v1/suppliers')
+        .set(authHeader(company.accessToken))
+        .send({ corporateName: 'Shared Corp', tradeName: 'Shared', document })
+        .expect(201)
+    }
+  })
 })
