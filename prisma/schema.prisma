@@ -164,6 +164,7 @@ model Product {
   sku          String
   barcode      String?
   price        Decimal   @db.Decimal(10, 2)
+  /// CHECK (quantity >= 0) criada em 20261212160000_add_product_quantity_check
   quantity     Int       @default(0)
   minimumStock Int       @default(0) @map("minimum_stock")
   active       Boolean   @default(true)

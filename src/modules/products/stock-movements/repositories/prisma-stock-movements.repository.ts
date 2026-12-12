@@ -23,19 +23,18 @@ const stockMovementListInclude = {
 } as const
 
 export class PrismaStockMovementsRepository implements StockMovementsRepository {
-  findProductForMovement(companyId: string, productId: string, tx?: Prisma.TransactionClient) {
-    const client = tx ?? prisma
-    return client.product.findFirst({
-      where: {
-        id: productId,
-        companyId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-        quantity: true,
-      },
-    })
+  async lockProductForMovement(companyId: string, productId: string, tx: Prisma.TransactionClient) {
+    // O Prisma não expõe FOR UPDATE na API de consultas; o template tagged parametriza os valores.
+    const rows = await tx.$queryRaw<{ id: string; quantity: number }[]>`
+      SELECT id, quantity
+      FROM products
+      WHERE id = ${productId}
+        AND company_id = ${companyId}
+        AND deleted_at IS NULL
+      FOR UPDATE
+    `
+
+    return rows[0] ?? null
   }
 
   createMovement(data: CreateStockMovementRecord, tx?: Prisma.TransactionClient) {

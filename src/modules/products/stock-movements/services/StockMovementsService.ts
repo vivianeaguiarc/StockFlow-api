@@ -32,7 +32,7 @@ export class StockMovementsService {
     auditContext?: AuditContext,
   ): Promise<StockMovementResponseDto> {
     const movement = await this.repository.runInTransaction(async (tx) => {
-      const product = await this.repository.findProductForMovement(companyId, productId, tx)
+      const product = await this.repository.lockProductForMovement(companyId, productId, tx)
 
       if (!product) {
         throw new AppError('Product not found', 404)
