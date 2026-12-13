@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { emailSchema } from '../../../shared/dtos/email.dto.js'
+import { passwordSchema } from '../../../shared/dtos/password.dto.js'
 
 export const registerCompanySchema = z.object({
   company: z.object({
@@ -13,7 +14,7 @@ export const registerCompanySchema = z.object({
     firstName: z.string().trim().min(1, 'First name is required'),
     lastName: z.string().trim().min(1, 'Last name is required'),
     email: emailSchema('Invalid admin email'),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: passwordSchema,
   }),
 })
 

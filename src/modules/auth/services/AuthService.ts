@@ -8,7 +8,9 @@ import type { AuditContext } from '../../../shared/audit/audit-context.js'
 import { authMeKey, CACHE_DETAIL_TTL_SECONDS } from '../../../shared/cache/cache-keys.js'
 import { cacheService } from '../../../shared/cache/CacheService.js'
 import { AppError } from '../../../shared/errors/AppError.js'
+import { logWarn } from '../../../shared/logger/logger.js'
 import { JWT_ALGORITHM } from '../../../shared/security/rate-limit.js'
+import { maskEmail } from '../../../shared/utils/mask-email.js'
 import { auditLogService } from '../../audit/audit-log.service.js'
 import {
   type UsersRepository,
@@ -30,6 +32,32 @@ import { refreshTokenService } from './RefreshTokenService.js'
 
 const BCRYPT_SALT_ROUNDS = 12
 const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password'
+
+// Gerado uma vez e reaproveitado; o custo igual ao das senhas reais é o que
+// iguala o tempo de resposta do login com e sem usuário.
+let dummyPasswordHash: Promise<string> | undefined
+
+function getDummyPasswordHash(): Promise<string> {
+  dummyPasswordHash ??= bcrypt.hash('stockflow-dummy-password', BCRYPT_SALT_ROUNDS)
+  return dummyPasswordHash
+}
+
+type LoginCandidate = Awaited<ReturnType<UsersRepository['findActiveByEmailWithCompany']>>
+
+type LoginFailureReason =
+  'unknown_email' | 'invalid_password' | 'company_inactive' | 'user_inactive'
+
+// O motivo vai só para o log interno; o cliente sempre recebe a mesma mensagem.
+function getLoginFailureReason(
+  user: LoginCandidate,
+  isPasswordValid: boolean,
+): LoginFailureReason | null {
+  if (!user) return 'unknown_email'
+  if (!isPasswordValid) return 'invalid_password'
+  if (user.company.deletedAt !== null || !user.company.active) return 'company_inactive'
+  if (user.status !== 'ACTIVE') return 'user_inactive'
+  return null
+}
 
 export class AuthService {
   constructor(
@@ -82,17 +110,25 @@ export class AuthService {
   async login(data: LoginDto, auditContext?: AuditContext): Promise<LoginResponseDto> {
     const user = await this.usersRepository.findActiveByEmailWithCompany(data.email)
 
-    if (!user || user.company.deletedAt !== null) {
-      throw new AppError(INVALID_CREDENTIALS_MESSAGE, 401)
-    }
+    // O bcrypt roda sempre, mesmo sem usuário (contra um hash fictício). Assim
+    // o tempo de resposta não revela se o e-mail está cadastrado.
+    const isPasswordValid = await bcrypt.compare(
+      data.password,
+      user?.passwordHash ?? (await getDummyPasswordHash()),
+    )
 
-    if (user.status !== 'ACTIVE' || !user.company.active) {
-      throw new AppError(INVALID_CREDENTIALS_MESSAGE, 401)
-    }
+    const failureReason = getLoginFailureReason(user, isPasswordValid)
 
-    const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash)
-
-    if (!isPasswordValid) {
+    if (failureReason || !user) {
+      logWarn(
+        {
+          email: maskEmail(data.email),
+          reason: failureReason,
+          ipAddress: auditContext?.ipAddress ?? null,
+          userAgent: auditContext?.userAgent ?? null,
+        },
+        'Login failed',
+      )
       throw new AppError(INVALID_CREDENTIALS_MESSAGE, 401)
     }
 

@@ -269,18 +269,22 @@ HTTP Request
 
 Hardening alinhado a boas práticas OWASP e LGPD:
 
-| Camada                 | Implementação                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Helmet**             | Headers HTTP seguros (`X-Content-Type-Options`, `X-Frame-Options`, CSP compatível com Swagger)              |
-| **CORS**               | Origins permitidas via `CORS_ORIGINS` (lista separada por vírgula); produção bloqueia origins desconhecidas |
-| **Payload**            | Limite de `1mb` em JSON e `urlencoded`                                                                      |
-| **Sanitização**        | Middleware remove tags `<script>` e `javascript:` de strings em body/query                                  |
-| **Rate limit**         | Global + limiters dedicados para login, refresh e register (Redis store quando disponível)                  |
-| **Brute force**        | Login limitado por **IP + email**; mensagem genérica para credenciais inválidas                             |
-| **JWT**                | `HS256` obrigatório, `JWT_SECRET` mínimo de 32 chars em produção, access token curto (`JWT_EXPIRES_IN`)     |
-| **Refresh token**      | Armazenado apenas como hash; rotação no refresh; revogação no logout                                        |
-| **Erros**              | Resposta padronizada `{ success, message, error: { code, details }, requestId }` — sem stack trace          |
-| **LGPD / Soft delete** | Dados sensíveis nunca em logs/respostas; exclusão lógica via `deletedAt`                                    |
+| Camada                 | Implementação                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Helmet**             | Headers HTTP seguros (`X-Content-Type-Options`, `X-Frame-Options`, CSP compatível com Swagger)                     |
+| **CORS**               | Origins permitidas via `CORS_ORIGINS` (lista separada por vírgula); produção bloqueia origins desconhecidas        |
+| **Payload**            | Limite de `1mb` em JSON e `urlencoded`                                                                             |
+| **Sanitização**        | Middleware remove tags `<script>` e `javascript:` de strings em body/query                                         |
+| **Rate limit**         | Global + limiters dedicados para login, refresh e register (Redis store quando disponível)                         |
+| **Brute force**        | Login limitado por **IP + email**; mensagem genérica para credenciais inválidas                                    |
+| **Enumeração**         | Login roda o bcrypt mesmo sem usuário (hash fictício): o tempo de resposta não revela se o e-mail existe           |
+| **Senha**              | 8 a 72 caracteres (até 72 bytes): acima disso o bcrypt ignoraria o restante. Login não limita, por compatibilidade |
+| **Login com falha**    | Log `warn` "Login failed" com e-mail mascarado (`m***@acme.com`), motivo, IP e user agent                          |
+| **Dependências**       | `pnpm audit --prod --audit-level high` no CI e Dependabot semanal (npm, GitHub Actions, Docker)                    |
+| **JWT**                | `HS256` obrigatório, `JWT_SECRET` mínimo de 32 chars em produção, access token curto (`JWT_EXPIRES_IN`)            |
+| **Refresh token**      | Armazenado apenas como hash; rotação no refresh; revogação no logout                                               |
+| **Erros**              | Resposta padronizada `{ success, message, error: { code, details }, requestId }` — sem stack trace                 |
+| **LGPD / Soft delete** | Dados sensíveis nunca em logs/respostas; exclusão lógica via `deletedAt`                                           |
 
 #### Rate limiting
 
@@ -1040,7 +1044,7 @@ A cada push ou pull request nas branches `main` e `develop`, o GitHub Actions ex
 **Lint, test and build** (com PostgreSQL de serviço):
 
 ```
-pnpm install → lint → prisma generate → migrate deploy → schema drift → test → build → test:coverage
+pnpm install → audit (dependências de produção) → lint → prisma generate → migrate deploy → schema drift → test → build → test:coverage
 ```
 
 - **Schema drift:** `prisma migrate diff` falha se `schema.prisma` e as migrations divergirem.
