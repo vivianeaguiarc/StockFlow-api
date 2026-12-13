@@ -120,6 +120,50 @@ describe('POST /api/auth/login', () => {
   })
 })
 
+describe('password length limit', () => {
+  it('rejects registration with a password over 72 characters', async () => {
+    const uniqueId = createUniqueId()
+
+    const response = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        company: {
+          name: `Long Password ${uniqueId}`,
+          email: `long-pass-company-${uniqueId}@test.com`,
+        },
+        admin: {
+          firstName: 'Long',
+          lastName: 'Password',
+          email: `long-pass-${uniqueId}@test.com`,
+          password: 'a'.repeat(73),
+        },
+      })
+      .expect(422)
+
+    expect(JSON.stringify(response.body)).toContain('Password must be at most 72 characters')
+  })
+
+  it('takes about the same time for an unknown e-mail as for a wrong password', async () => {
+    const session = await registerAndLogin(createUniqueId())
+
+    async function timeLogin(email: string): Promise<number> {
+      const startedAt = performance.now()
+      await request(app).post('/api/v1/auth/login').send({ email, password: 'Wrong@123456' })
+      return performance.now() - startedAt
+    }
+
+    // Aquece o hash fictício, gerado só na primeira vez.
+    await timeLogin(`warmup-${createUniqueId()}@test.com`)
+
+    const wrongPassword = await timeLogin(session.email)
+    const unknownEmail = await timeLogin(`unknown-${createUniqueId()}@test.com`)
+
+    // Antes da correção, o e-mail inexistente respondia sem rodar o bcrypt
+    // (poucos ms contra centenas). Margem larga para não oscilar no CI.
+    expect(unknownEmail).toBeGreaterThan(wrongPassword * 0.4)
+  })
+})
+
 describe('POST /api/auth/refresh', () => {
   it('returns new access and refresh tokens and revokes the old refresh token', async () => {
     const uniqueId = createUniqueId()
