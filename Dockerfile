@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 
 RUN apk add --no-cache openssl wget libc6-compat \
   && addgroup -g 1001 -S stockflow \
